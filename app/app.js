@@ -3453,7 +3453,20 @@ function renderHyg() {
   chips.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { chips.dataset.m = b.dataset.m; renderHyg(); });
   $('hyg-month').innerHTML = `<div class="row" style="margin-bottom:8px"><span>${M.ok ? `<span class="pill">確認済み</span> <span class="k">${esc(M.ok)}</span>` : '<span class="pill gray">店主の確認待ち</span>'}</span>${own && !M.ok ? '<button class="btn ghost sm" type="button" id="hyg-ok">この月を確認しました</button>' : ''}</div>` + hygTable(sel);
   if ($('hyg-ok')) $('hyg-ok').onclick = () => setValueX({ field: 'hygok', value: sel });
+  if ($('hyg-hprint')) $('hyg-hprint').onclick = () => hygHealthPrint(sel);
   $('hyg-print').onclick = () => openPrint(`<h2>衛生管理記録</h2><p>${esc(D.shop)} ・ ${sel.replace('-', '年')}月${M.ok ? ' ・ 確認: ' + esc(M.ok) : ' ・ 確認者:　　　　　'}</p>${hygTable(sel)}<p style="font-size:12px">目安: ${t.items.filter(i => i.kind === 'temp').map(i => `${esc(i.name)} ${i.lo ?? ''}〜${i.hi ?? ''}℃`).join(' / ')}</p>`);
+}
+// 体調チェック表を1人1枚で(11/29): 日ごとの○×・判定・対応。確かめる症状は業種の手引書に合わせる
+function hygHealthPrint(mo) {
+  const M = D.hyg.months[mo] || {}, hp = M.health || {}, cols = ((D.hyg.today || {}).health || {}).cols || [], H = D.hyg.doc || {};
+  const people = [...new Set(Object.values(hp).flatMap(x => Object.keys(x)))];
+  if (!people.length) { toast('この月の体調チェックの記録はまだありません', 'ng'); return; }
+  const [y, m] = mo.split('-').map(Number), n = new Date(y, m, 0).getDate(), wd = d => '日月火水木金土'[new Date(y, m - 1, d).getDay()], key = d => `${mo}-${String(d).padStart(2, '0')}`;
+  const page = p => `<section class="hhp"><h2>体調チェック表</h2><div class="m"><span>氏名 <b>${esc(p)}</b></span><span>${y}年${m}月</span><span>${esc(D.shop)}</span><span>責任者 ${esc(H.resp || '　　　　　')}</span></div>
+    <table><tr><th>日</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}<th>判定</th><th>対応</th><th>確認</th></tr>
+    ${Array.from({ length: n }, (_, i) => i + 1).map(d => { const x = (hp[key(d)] || {})[p]; return `<tr><td>${d}(${wd(d)})</td>${x ? (x.j === '休み' ? `<td colspan="${cols.length + 1}">休み</td>` : cols.map((c, j) => `<td>${x.v[j] === '×' ? '<b>×</b>' : '○'}</td>`).join('') + `<td>${x.j === 'OK' ? '良' : '<b>要注意</b>'}</td>`) : cols.map(() => '<td></td>').join('') + '<td></td>'}<td class="l">${x && x.fix ? esc(x.fix) : ''}</td><td></td></tr>`; }).join('')}</table>
+    <p>作業の前に確かめ、当てはまらなければ○、当てはまれば×を付ける。×のときは責任者に報告し、食品を扱う作業に就かない。${H.health ? `確かめる症状: ${esc(H.health)}。` : ''}</p></section>`;
+  openPrint(`<style>.hhp{font-family:"Noto Serif JP","Yu Mincho",serif;color:#000;page-break-after:always;break-after:page}.hhp:last-of-type{page-break-after:auto}.hhp h2{font-size:14pt;margin:0 0 2mm;text-align:center}.hhp .m{display:flex;justify-content:space-between;gap:4mm;font-size:10pt;margin-bottom:2mm}.hhp table{width:100%;border-collapse:collapse;font-size:9pt}.hhp th,.hhp td{border:.6pt solid #000;padding:.6mm 1.5mm;text-align:center;height:5.6mm}.hhp td.l{text-align:left;font-size:8pt}.hhp th{background:#f2f2f2}.hhp p{font-size:8.5pt;margin:2mm 0 0}@page{size:A4;margin:10mm}</style>${people.map(page).join('')}`, { bare: true });
 }
 function hygTable(mo) {
   const M = D.hyg.months[mo], days = M.days || {}, names = M.cols || [], [y, m] = mo.split('-').map(Number), n = new Date(y, m, 0).getDate();
