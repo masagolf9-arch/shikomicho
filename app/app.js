@@ -71,7 +71,7 @@ async function load() {
       if (out.error === 'removed') { cache.set(null); D = null; document.querySelectorAll('section').forEach(s => s.hidden = true); return state('<b>この店舗のメンバーから外れています。</b><br>お心当たりがない場合は、店主にご確認ください。' + (CF && !IN_LINE ? '<form method="post" action="/auth/logout" style="margin-top:12px"><button class="btn ghost">ログアウト</button></form>' : '')); }
       if (out.error === 'wait' || out.error === 'login') { cache.set(null); if (D) { D = null; document.querySelectorAll('section').forEach(s => s.hidden = true); } }
       if (out.error === 'wait') return state('<b>店主の承認待ちです。</b><br>店主のLINEに閲覧の申請をお送りしました。<br>店主が承認した後、もう一度開いてください。<br><button class="btn ghost" onclick="load()">再読み込み</button>');
-      if (out.error === 'login' && CF && !IN_LINE) { location.href = '/login?next=' + encodeURIComponent(location.pathname); return; }
+      if (out.error === 'login' && CF && !IN_LINE) { location.href = '/login?next=' + encodeURIComponent(location.pathname) + (out.why === 'device' ? '&why=device' : ''); return; }
       if (out.error === 'login') { liff.logout(); return state('ログインし直してください。<br><button class="btn" onclick="location.reload()">ログイン</button>'); }
       if (out.error === 'noshop') return state('<b>店舗に登録されていません。</b><br>店舗から届いた招待リンクを開いてください。<br><form method="post" action="/auth/logout" style="margin-top:12px"><button class="btn ghost">別の方法で再ログイン</button></form>');
       return state(esc(out.error));
@@ -679,6 +679,7 @@ function twice(b, label, fn) {
     b._t = setTimeout(() => { delete b.dataset.armed; b.textContent = orig; b.setAttribute('style', st0); }, 5000);
   };
 }
+const NAME_ONLY_MAX = 30;
 async function renderMembers() {
   const box = $('members-box'); if (!box) return;
   if (!D.me || !(D.me.owner || perm('member'))) { box.parentNode.hidden = true; return; }
@@ -688,13 +689,19 @@ async function renderMembers() {
   drawMembers(r.members, r.plan, r.count);
 }
 function drawMembers(ms, plan, count) {
-  const box = $('members-box'), live = ms.filter(m => m.role !== '外した'), gone = ms.filter(m => m.role === '外した');
+  const box = $('members-box'), all = ms.filter(m => m.role !== '外した'), live = all.filter(m => !m.nameOnly), names = all.filter(m => m.nameOnly), gone = ms.filter(m => m.role === '外した' && !m.nm);
   const idle = m => { if (!m.last) return ''; const d = Math.round((Date.now() - new Date(m.last)) / DAY); return d >= 90 ? `<span style="color:var(--warn);font-weight:700">${Math.floor(d / 30)}か月利用がありません</span>` : d >= 1 ? `${d}日前` : '今日'; };
-  box.innerHTML = `<p style="margin:0 0 4px"><b>${esc((plan || {}).name || '')}プラン</b> <span class="k">${plan && plan.limit ? `${plan.limit}人まで(現在 ${count}人)` : '人数の上限なし'}${plan && plan.limit && count >= plan.limit ? ' · <span style="color:var(--warn)">上限に達しています。メンバーを削除するか、上位のプランに変更してください</span>' : ''}</span></p><p class="k" style="margin:0 0 8px">${live.filter(m => m.allowed).length}人が利用できます。メンバーごとに権限(原価・レシピ・売上と経費・衛生・メンバー管理)を設定できます。副店長・スタッフ・パートの標準の権限も用意しています。退職した方は「削除」を押すと、すぐにログインできなくなります(その方が入力した記録は残ります)。</p>
-    <div class="mem-list">${live.map(m => `<div class="mem"${m.allowed ? '' : ' style="opacity:.75"'}>${avatar(m.name, true)}<div class="mb"><b>${esc(m.name)}</b> <span class="pill ${m.role === '店主' ? '' : 'gray'}">${esc(m.role)}</span>${m.allowed ? '' : ' <span class="pill warn">許可待ち</span>'}<span class="k">${m.line ? 'LINE' : 'メール'} · 最後に使った日 ${idle(m) || '—'}</span></div>
-      <div class="macts">${m.allowed ? (m.role === '店主' ? '<span class="k">すべてできます</span>' : `<button class="btn ghost sm" type="button" data-remove="${m.row}" data-n="${esc(m.name)}">外す</button>`) : `<button class="btn sm" type="button" data-allow="${m.row}">許可</button><button class="btn ghost sm" type="button" data-remove="${m.row}" data-n="${esc(m.name)}">断る</button>`}</div></div>`).join('')}</div>
-    ${gone.length ? `<details style="margin-top:8px"><summary class="k">外した人(${gone.length})</summary>${gone.map(m => `<div class="mem" style="opacity:.6">${avatar(m.name, true)}<div class="mb"><b>${esc(m.name)}</b><span class="k">外した</span></div><div class="macts"><button class="btn ghost sm" type="button" data-allow="${m.row}">戻す</button></div></div>`).join('')}</details>` : ''}
-    <p class="k" style="margin:8px 0 0">新しいメンバーを追加するには、上の「スタッフを招待するリンク」を送ってください。3か月利用のないメンバーがいる場合は、店主のLINEに確認のお知らせが届きます。</p>`;
+  box.innerHTML = `<p style="margin:0 0 4px"><b>${esc((plan || {}).name || '')}プラン</b> <span class="k">${plan && plan.limit ? `ログインする方 ${plan.limit}名まで(現在 ${count}名)` : 'ログインする方の人数の上限なし'}${plan && plan.limit && count >= plan.limit ? ' · <span style="color:var(--warn)">上限に達しています。メンバーを削除するか、上位のプランに変更してください</span>' : ''}</span></p><p class="k" style="margin:0 0 8px">メンバーごとに権限(原価・レシピ・売上と経費・衛生・メンバー管理)を設定できます。副店長・スタッフ・パートの標準の権限も用意しています。退職した方は「削除」を押すと、すぐにログインできなくなります(その方が入力した記録は残ります)。1つのIDで同時に利用できる端末は2台までです。</p>
+    <div class="mem-list">${live.map(m => `<div class="mem"${m.allowed ? '' : ' style="opacity:.75"'}>${avatar(m.name, true)}<div class="mb"><b>${esc(m.name)}</b> <span class="pill ${m.role === '店主' ? '' : 'gray'}">${esc(m.role)}</span>${m.allowed ? '' : ' <span class="pill warn">承認待ち</span>'}<span class="k">${m.line ? 'LINE' : 'メール'} · 最終利用日 ${idle(m) || '—'}</span></div>
+      <div class="macts">${m.allowed ? (m.role === '店主' ? '<span class="k">すべての操作が可能</span>' : `<button class="btn ghost sm" type="button" data-remove="${m.row}" data-n="${esc(m.name)}">削除</button>`) : `<button class="btn sm" type="button" data-allow="${m.row}">承認</button><button class="btn ghost sm" type="button" data-remove="${m.row}" data-n="${esc(m.name)}">却下</button>`}</div></div>`).join('')}</div>
+    ${gone.length ? `<details style="margin-top:8px"><summary class="k">削除したメンバー(${gone.length})</summary>${gone.map(m => `<div class="mem" style="opacity:.6">${avatar(m.name, true)}<div class="mb"><b>${esc(m.name)}</b><span class="k">削除済み</span></div><div class="macts"><button class="btn ghost sm" type="button" data-allow="${m.row}">元に戻す</button></div></div>`).join('')}</details>` : ''}
+    <p class="k" style="margin:8px 0 0">ログインして利用する方を追加するには、上の「スタッフを招待するリンク」を送ってください。3か月利用のないメンバーがいる場合は、店主のLINEに確認のお知らせが届きます。</p>
+    <h3 style="margin:16px 0 4px;font-size:15px">名前だけ登録(体調チェック用)</h3>
+    <p class="k" style="margin:0 0 8px">ログインせずに、体調チェックの記録だけを残す方(パート・アルバイトなど)を登録します。人数の上限には含まれません(${NAME_ONLY_MAX}名まで・全プラン無料)。記録は店主、または衛生を記録できるメンバーが代わりに行います。名前だけ登録の方は、ログイン・LINE連携はできません。</p>
+    <div class="ask"><input id="nm-in" maxlength="30" placeholder="氏名(例: 山田 花子)" aria-label="名前だけ登録する方の氏名" style="flex:1;min-width:0"><button class="btn sm" type="button" id="nm-go">登録</button></div>
+    ${names.length ? `<div class="mem-list" style="margin-top:8px">${names.map(m => `<div class="mem">${avatar(m.name, true)}<div class="mb"><b>${esc(m.name)}</b> <span class="pill gray">名前のみ</span><span class="k">登録日 ${esc(m.since || '—')}</span></div><div class="macts"><button class="btn ghost sm" type="button" data-remove="${m.row}" data-n="${esc(m.name)}">削除</button></div></div>`).join('')}</div>` : '<p class="k" style="margin:8px 0 0">登録はありません。</p>'}`;
+  const nmGo = () => { const v = ($('nm-in').value || '').trim(); if (!v) { $('nm-in').focus(); return; } act(0, 'addname', v); };
+  $('nm-go').onclick = nmGo; $('nm-in').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) nmGo(); };
   const PN = [['cost', '原価の閲覧'], ['recipe', 'レシピの作成・編集'], ['money', '売上・経費の閲覧'], ['hyg', '衛生記録の入力'], ['member', 'メンバーの管理']], PRE = ['副店長', 'スタッフ', 'パート'];
   live.filter(m => m.allowed && m.role !== '店主').forEach(m => {
     const el = box.querySelector(`[data-remove="${m.row}"]`); const row = el && el.closest('.mem'); if (!row) return;
@@ -708,7 +715,7 @@ function drawMembers(ms, plan, count) {
   box.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => act(+b.dataset.pre, 'perms', { preset: b.dataset.v }));
   box.querySelectorAll('[data-pm]').forEach(i => i.onchange = () => { const v = {}; box.querySelectorAll(`[data-pm="${i.dataset.pm}"]`).forEach(x => v[x.dataset.k] = x.checked); act(+i.dataset.pm, 'perms', v); });
   box.querySelectorAll('[data-allow]').forEach(b => b.onclick = () => act(+b.dataset.allow, 'allow'));
-  box.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => { if (confirmOnce('mem' + b.dataset.remove, `もう一度押すと、${b.dataset.n}さんをメンバーから削除します(すぐにログインできなくなります)`)) act(+b.dataset.remove, 'remove'); });
+  box.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => { if (confirmOnce('mem' + b.dataset.remove, `もう一度押すと、${b.dataset.n}さんを削除します`)) act(+b.dataset.remove, 'remove'); });
 }
 // パンくず(パソコン): ホーム › 原価 › 栗万十
 const TABNAME = { today: 'ホーム', cost: '原価', label: '食品表示', mat: '材料', book: '帳簿', hyg: '衛生記録', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', set: '設定', cal: '予定', howto: '作り方' };
@@ -3417,7 +3424,7 @@ function renderHyg() {
   if (me && !ppl.some(p => p.name === me)) ppl.unshift({ name: me, rec: null });
   const mark = v => v === '×' ? '<b class="ng">×</b>' : v === '○' ? '○' : '';
   $('hyg-health').innerHTML = `<p class="k" style="margin:10px 0 4px">作業前に1人ずつ記録します。×が1つでもある場合は、店主にお知らせします。LINEで「体調OK」と送信しても記録できます。</p>
-    ${ppl.map((p, i) => { const r = p.rec, mine = p.name === me, can = mine || own;
+    ${ppl.map((p, i) => { const r = p.rec, mine = p.name === me, can = mine || own || (p.nameOnly && perm('hyg'));
       const st = r ? `<span class="pill ${r.j === '要注意' ? 'warn' : r.j === '休み' ? 'gray' : ''}">${r.j === 'OK' ? '記録済み' : esc(r.j)}</span>` : '<span class="pill gray">未記録</span>';
       const body = r ? (r.j === '休み' ? '' : `<div class="hc-marks">${H.cols.map((c, j) => `<span class="hc-m ${r.v[j] === '×' ? 'ng' : ''}">${esc(c)} ${r.v[j] === '×' ? '×' : '○'}</span>`).join('')}</div>`)
         : can ? `<div class="hc-marks">${H.cols.map((c, j) => `<button type="button" class="hc-t" data-hp="${i}" data-j="${j}" aria-pressed="true">${esc(c)} <b>○</b></button>`).join('')}</div>
