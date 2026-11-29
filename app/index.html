@@ -1106,6 +1106,9 @@ body.pdet-on{overflow:hidden}
 .od-f th{text-align:left}
 .od-foot{font-size:12px;margin-top:10px}
 @media print{.od-np{display:none!important}.od-doc{padding:12mm;max-width:none}.od-t th{background:#eee!important}}
+.tr-tbl{border-collapse:collapse;font-size:13px;min-width:100%}.tr-tbl th,.tr-tbl td{border:1px solid var(--line);padding:6px 8px;text-align:center;vertical-align:top;white-space:nowrap}.tr-tbl th:first-child{text-align:left}.tr-tbl td .btn{margin-top:4px}
+.trc button:disabled{color:inherit;opacity:1;cursor:default}.trq{border-top:1px solid var(--line);padding:12px 0}.trq p{margin:0}.trc{display:grid;gap:6px;margin-top:8px}.trc button{text-align:left;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);font:inherit;cursor:pointer}.trc button[aria-pressed="true"]{border-color:var(--accent,#1f5f9e);background:var(--soft)}.trq.ok .trc button.right,.trq.ng .trc button.right{border-color:#2e7d32;background:#e8f5e9}.trq.ng .trc button[aria-pressed="true"]:not(.right){border-color:#c62828;background:#fdecea}
+.edu-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}.edu-f label{display:grid;gap:4px}.edu-f input,.edu-f select{padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:var(--card);color:inherit;min-width:0}.edu-tbl{border-collapse:collapse;font-size:13px;width:100%}.edu-tbl th,.edu-tbl td:first-child,.edu-tbl td:nth-child(5),.edu-tbl td:last-child{white-space:nowrap}.edu-tbl th,.edu-tbl td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 </style>
 <style>
 /* 確認の手間を減らす(11/19): 材料の確認を1枚にまとめた行、点検の行の下に開く入力 */
@@ -1214,7 +1217,7 @@ body.pdet-on{overflow:hidden}
     <p class="foot" id="mat-sum"></p>
   </section>
   <section id="t-book" hidden>
-    <div class="ph"><div><h1>帳簿</h1><p class="lead">請求書・レシート・カード明細・お役所からの書類を撮影すると、種類ごとに整理し、支払いの期限をお知らせします。PDFや受発注システムのCSVもまとめて取り込めます。<br><b>使い道:</b> 月末の支払いの確認と、税理士さんに渡す資料づくりのためのものです。支払いが済んだら「支払済にする」を押すだけで、未払いの一覧から消えます。</p></div><div class="acts"><label class="btn ghost">PDF・CSVを取り込む<input type="file" id="book-doc" accept=".pdf,.csv,.txt,.tsv,application/pdf,text/csv,text/plain" multiple hidden></label><button class="btn ghost" type="button" id="book-copy-top">この月をコピー</button></div></div>
+    <div class="ph"><div><h1>帳簿</h1><p class="lead">請求書・レシート・カード明細・官公庁からの書類を撮影すると、種類ごとに整理し、支払いの期限をお知らせします。PDFや受発注システムのCSVもまとめて取り込めます。<br><b>使い道:</b> 月末の支払いの確認と、税理士さんに渡す資料づくりのためのものです。支払いが済んだら「支払済にする」を押すだけで、未払いの一覧から消えます。</p></div><div class="acts"><label class="btn ghost">PDF・CSVを取り込む<input type="file" id="book-doc" accept=".pdf,.csv,.txt,.tsv,application/pdf,text/csv,text/plain" multiple hidden></label><button class="btn ghost" type="button" id="book-copy-top">この月をコピー</button></div></div>
     <div id="book-doc-out" hidden></div>
     <div class="stack" id="pays"></div>
     <div id="nippo"></div>
@@ -1226,7 +1229,7 @@ body.pdet-on{overflow:hidden}
   </section>
   <section id="t-hyg" hidden>
     <div class="ph"><div><h1>衛生記録</h1><p class="lead">毎日の温度管理と衛生点検を記録します。基準を外れた場合は、スタッフ全員にLINEで通知します。<br><b>使い道:</b> 保健所の立ち入りや取引先の監査で「記録を見せてください」と言われたときに、記録表を印刷してそのまま提出できます。</p></div><div class="acts"><button class="btn ghost" type="button" id="hyg-print-top">記録表を印刷</button></div></div>
-    <div class="chips hy-jump" aria-label="この画面の中の移動"><button class="chip" type="button" data-jump="hyg-today">本日の記録</button><button class="chip" type="button" data-jump="hyg-health">体調チェック</button><button class="chip" type="button" data-jump="hyg-chk">点検表</button><button class="chip" type="button" data-jump="hyg-plan">衛生管理計画</button><button class="chip" type="button" data-jump="hyg-month">月の記録表</button></div>
+    <div class="chips hy-jump" aria-label="この画面の中の移動"><button class="chip" type="button" data-jump="hyg-today">本日の記録</button><button class="chip" type="button" data-jump="hyg-health">体調チェック</button><button class="chip" type="button" data-jump="hyg-chk">点検表</button><button class="chip" type="button" data-jump="hyg-plan">衛生管理計画</button><button class="chip" type="button" data-jump="hyg-edu">教育の記録</button><button class="chip" type="button" data-jump="hyg-month">月の記録表</button></div>
     <div class="card" id="hyg-fix" hidden></div>
     <h1 class="sub hy-sh">本日の記録 <span class="k" id="hyg-st"></span></h1>
     <div class="card" id="hyg-today"></div>
@@ -1239,6 +1242,8 @@ body.pdet-on{overflow:hidden}
     <div class="card" id="hyg-items" hidden></div></div>
     <h1 class="sub" id="hyg-plan-h">衛生管理計画</h1>
     <div class="card" id="hyg-plan"></div>
+    <h1 class="sub">教育の記録 <span class="k">従業員の衛生教育</span></h1>
+    <div class="card" id="hyg-edu"></div>
     <h1 class="sub">月の記録表(HACCP)</h1>
     <div class="chips" id="hyg-chips"></div>
     <div class="card scroll" id="hyg-month"></div>
@@ -1339,6 +1344,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=227"></script>
+<script src="app.js?v=228"></script>
 </body>
 </html>
