@@ -636,7 +636,7 @@ function planUse() {
   const u = D.plan, bar = (n, m) => m ? `<span class="ubar"><i style="width:${Math.min(100, Math.round(n / m * 100))}%"></i></span>` : '';
   const row = (l, n, m, note) => `<div class="urow"><span>${l}</span><span class="k">${n}${m ? ' / ' + m : ''}${note || ''}</span>${bar(n, m)}</div>`;
   return `<div class="ubox">${row('AIへの相談(今日)', u.chat.n, u.chat.max, u.chat.normal ? `(通常の速度${u.chat.normal}回まで・毎朝4時に戻ります)` : '(上限なし)')}
-    ${row('写真の読み取り(今月)', u.photo.used, u.photo.limit, u.photo.pack ? `(パック残り${u.photo.pack})` : '')}${row('文案づくり(今月)', u.text.used, u.text.limit, u.text.pack ? `(パック残り${u.text.pack})` : '')}
+    ${row('写真の読み取り(今月)', u.photo.used, u.photo.limit, u.photo.pack ? `(パック残り${u.photo.pack})` : '')}
     ${u.items ? row('品数', u.itemCount, u.items) : ''}</div>`;
 }
 // プランにない機能の画面: 中身をしまって、何ができるかとプランを出す
