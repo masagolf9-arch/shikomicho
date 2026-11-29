@@ -1226,6 +1226,7 @@ body.pdet-on{overflow:hidden}
   </section>
   <section id="t-hyg" hidden>
     <div class="ph"><div><h1>衛生記録</h1><p class="lead">毎日の温度管理と衛生点検を記録します。基準を外れた場合は、スタッフ全員にLINEで通知します。<br><b>使い道:</b> 保健所の立ち入りや取引先の監査で「記録を見せてください」と言われたときに、記録表を印刷してそのまま提出できます。</p></div><div class="acts"><button class="btn ghost" type="button" id="hyg-print-top">記録表を印刷</button></div></div>
+    <div class="chips hy-jump" aria-label="この画面の中の移動"><button class="chip" type="button" data-jump="hyg-today">本日の記録</button><button class="chip" type="button" data-jump="hyg-health">体調チェック</button><button class="chip" type="button" data-jump="hyg-chk">点検表</button><button class="chip" type="button" data-jump="hyg-plan">衛生管理計画</button><button class="chip" type="button" data-jump="hyg-month">月の記録表</button></div>
     <div class="card" id="hyg-fix" hidden></div>
     <h1 class="sub hy-sh">本日の記録 <span class="k" id="hyg-st"></span></h1>
     <div class="card" id="hyg-today"></div>
@@ -1338,6 +1339,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=224"></script>
+<script src="app.js?v=225"></script>
 </body>
 </html>

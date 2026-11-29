@@ -4461,6 +4461,8 @@ async function renderAccount() {
   if ($('hyg-print-top')) $('hyg-print-top').onclick = () => { const b = $('hyg-print'); if (b) b.click(); };
   if ($('ws-add-top')) $('ws-add-top').onclick = () => { const i = $('ws-to'); if (i) { i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus(); } };
 })();
+// 衛生の画面の中の移動(体調チェックなどが下の方にあるため)
+document.addEventListener('click', e => { const b = e.target.closest('[data-jump]'); if (!b) return; const t = $(b.dataset.jump); if (t) { const h = t.previousElementSibling && t.previousElementSibling.tagName === 'H1' ? t.previousElementSibling : t; h.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
 // ---------- はじまり ----------
 // パソコンの広い画面で左右2列に分けるための入れ物(ケイタイでは入れ物がないのと同じ)
 (() => {
