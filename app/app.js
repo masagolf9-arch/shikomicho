@@ -950,33 +950,33 @@ function renderNippo() {
   const box = $('nippo'); if (!box || !NP) return;
   const v = NP.day, A = NP.accts || { in: [], out: [] };
   const rowsOf = k => v.rows.filter(x => x.kind === k);
-  const del = x => `<button class="btn ghost sm np-x" type="button" data-npdel="${x.row}" aria-label="この行を消す">消す</button>`;
+  const del = x => `<button class="btn ghost sm np-x" type="button" data-npdel="${x.row}" aria-label="この行を削除">削除</button>`;
   const tr = (x, cols) => `<tr>${cols.map(c => `<td${c[1] ? ` class="${c[1]}"` : ''}>${c[0]}</td>`).join('')}<td class="np-a">${del(x)}</td></tr>`;
   const opts = a => a.map(x => `<option>${esc(x)}</option>`).join('');
-  const sec = (k, head, rows, add, sumLbl, sum) => `<tr class="np-h"><th rowspan="${(rows.length || 1) + 3}" class="np-k">${k}</th>${head}</tr>${rows.join('') || `<tr><td colspan="4" class="k">まだありません</td></tr>`}<tr class="np-add">${add}</tr><tr class="np-sum"><td colspan="2"></td><td class="n">${sumLbl} <b>${yen(sum)}</b></td><td></td></tr>`;
+  const sec = (k, head, rows, add, sumLbl, sum) => `<tr class="np-h"><th rowspan="${(rows.length || 1) + 3}" class="np-k">${k}</th>${head}</tr>${rows.join('') || `<tr><td colspan="4" class="k">記録はありません</td></tr>`}<tr class="np-add">${add}</tr><tr class="np-sum"><td colspan="2"></td><td class="n">${sumLbl} <b>${yen(sum)}</b></td><td></td></tr>`;
   const inRows = rowsOf('入金').map(x => tr(x, [[esc(x.acct)], [esc(x.text)], [yen(x.amt), 'n']]));
   const outRows = rowsOf('出金').map(x => tr(x, [[esc(x.acct)], [esc(x.text)], [yen(x.amt), 'n']]));
   const trRows = rowsOf('振込').map(x => tr(x, [[esc(x.acct)], [esc(x.text)], [yen(x.amt) + (x.fee ? `<br><span class="k">手数料 ${yen(x.fee)}</span>` : ''), 'n']]));
   const cands = v.cands.map(c => `<div class="db-row"><div class="db-main"><span class="db-st ${c.kind === '入金' ? 'ok' : c.kind === '振込' ? 'sun' : ''}">${c.kind}</span> <b>${esc(c.text)}</b> <span class="k">${esc(c.acct)}</span>${c.note ? `<div class="k">${esc(c.note)}</div>` : ''}</div>
-    <div class="db-acts"><input inputmode="numeric" value="${c.amt}" data-npamt="${esc(c.key)}" style="width:7.5em" aria-label="金額">${c.kind === '振込' ? `<input inputmode="numeric" placeholder="手数料" data-npfee="${esc(c.key)}" style="width:6em" aria-label="手数料">` : ''}<button class="btn sm" type="button" data-nptake="${esc(c.key)}">入れる</button><button class="btn ghost sm" type="button" data-npskip="${esc(c.key)}">入れない</button></div></div>`).join('');
+    <div class="db-acts"><input inputmode="numeric" value="${c.amt}" data-npamt="${esc(c.key)}" style="width:7.5em" aria-label="金額">${c.kind === '振込' ? `<input inputmode="numeric" placeholder="手数料" data-npfee="${esc(c.key)}" style="width:6em" aria-label="手数料">` : ''}<button class="btn sm" type="button" data-nptake="${esc(c.key)}">登録</button><button class="btn ghost sm" type="button" data-npskip="${esc(c.key)}">除外</button></div></div>`).join('');
   const mo = (NP.month || []);
   box.innerHTML = `<h1 class="sub">日報(現金出納帳)</h1>
   <div class="card np">
     <div class="np-top"><button class="btn ghost sm" type="button" id="np-prev" aria-label="前の日">◀</button><input type="date" id="np-date" value="${v.date}" aria-label="日付"><button class="btn ghost sm" type="button" id="np-next" aria-label="次の日">▶</button><b class="np-day">${npJd(v.date)}</b>${v.date !== npToday() ? '<button class="btn ghost sm" type="button" id="np-today">今日</button>' : ''}</div>
-    <p class="k" style="margin:8px 0 0">お店の現金の出入りだけを記録します(カード払いや口座の入出金は書きません)。店頭の売上・現金で払ったレシート・支払済にした請求書は、下の候補から押すだけで入ります。</p>
-    ${v.start && !npEditStart ? '' : `<div class="np-start"><b>最初に、前日繰越(この日の朝にお店にある現金)を入力してください。</b><div class="mn-add" style="border:0;padding-top:4px"><input id="np-st" inputmode="numeric" placeholder="例: 30,000"><button class="btn" type="button" id="np-st-go">決定</button></div><span class="k">以後の日は、前の日の本日残金から自動で繰り越します。</span></div>`}
-    ${v.cands.length ? `<div class="np-cand"><div class="row"><b>候補 ${v.cands.length}件</b><button class="btn sm" type="button" id="np-all">まとめて入れる</button></div>${cands}</div>` : ''}
-    <div class="np-bal"><span>前日繰越</span><b>${v.carry == null ? '—' : yen(v.carry)}</b>${v.start && v.date === v.start.date ? '<button class="btn ghost sm" type="button" id="np-st-edit">直す</button>' : ''}</div>
+    <p class="k" style="margin:8px 0 0">店舗の現金の入出金のみを記録します(カード払い・口座の入出金は記入しません)。店頭の売上・現金で支払ったレシート・支払済にした請求書は、下の候補から押すだけで登録できます。</p>
+    ${v.start && !npEditStart ? '' : `<div class="np-start"><b>最初に、前日繰越(当日の朝に店舗にある現金)を入力してください。</b><div class="mn-add" style="border:0;padding-top:4px"><input id="np-st" inputmode="numeric" placeholder="例: 30,000"><button class="btn" type="button" id="np-st-go">決定</button></div><span class="k">以後の日は、前の日の本日残金から自動で繰り越します。</span></div>`}
+    ${v.cands.length ? `<div class="np-cand"><div class="row"><b>候補 ${v.cands.length}件</b><button class="btn sm" type="button" id="np-all">まとめて登録</button></div>${cands}</div>` : ''}
+    <div class="np-bal"><span>前日繰越</span><b>${v.carry == null ? '—' : yen(v.carry)}</b>${v.start && v.date === v.start.date ? '<button class="btn ghost sm" type="button" id="np-st-edit">修正</button>' : ''}</div>
     <div class="np-wrap"><table class="np-t">
       ${sec('入金', '<th>科目</th><th>摘要</th><th class="n">金額</th><th></th>', inRows, `<td><select id="np-in-acct" aria-label="科目">${opts(A.in)}</select></td><td><input id="np-in-text" maxlength="60" placeholder="摘要"></td><td><input id="np-in-amt" inputmode="numeric" placeholder="金額"></td><td><button class="btn sm" type="button" data-npadd="入金">追加</button></td>`, '入金合計', v.inSum)}
       ${sec('出金', '<th>科目</th><th>支払先/内容</th><th class="n">金額</th><th></th>', outRows, `<td><select id="np-out-acct" aria-label="科目">${opts(A.out)}</select></td><td><input id="np-out-text" maxlength="60" placeholder="支払先/内容"></td><td><input id="np-out-amt" inputmode="numeric" placeholder="金額"></td><td><button class="btn sm" type="button" data-npadd="出金">追加</button></td>`, '出金合計', v.outSum)}
       ${sec('振込', '<th>銀行名</th><th>振込先/内容</th><th class="n">金額</th><th></th>', trRows, `<td><input id="np-tr-acct" maxlength="20" placeholder="銀行名"></td><td><input id="np-tr-text" maxlength="60" placeholder="振込先/内容"></td><td><input id="np-tr-amt" inputmode="numeric" placeholder="金額"><input id="np-tr-fee" inputmode="numeric" placeholder="手数料" style="margin-top:4px"></td><td><button class="btn sm" type="button" data-npadd="振込">追加</button></td>`, '振込合計', v.trSum + v.feeSum)}
     </table></div>
     <div class="np-bal np-rest"><span>本日残金</span><b>${v.rest == null ? '—' : yen(v.rest)}</b><span class="k">= 前日繰越 + 入金 − 出金 − 振込(手数料を含む)</span></div>
-    <div class="np-count"><span>数えた現金</span><input id="np-cnt" inputmode="numeric" value="${v.counted == null ? '' : v.counted}" placeholder="閉店後に数えた額(任意)" style="width:12em"><button class="btn ghost sm" type="button" id="np-cnt-go">記録</button>${v.diff != null ? `<span class="db-st ${v.diff ? 'ng' : 'ok'}">${v.diff ? `帳面との差 ${v.diff > 0 ? '+' : '−'}${yen(Math.abs(v.diff))}` : '帳面と一致'}</span>` : ''}</div>
+    <div class="np-count"><span>数えた現金</span><input id="np-cnt" inputmode="numeric" value="${v.counted == null ? '' : v.counted}" placeholder="閉店後の現金の実査額(任意)" style="width:12em"><button class="btn ghost sm" type="button" id="np-cnt-go">記録</button>${v.diff != null ? `<span class="db-st ${v.diff ? 'ng' : 'ok'}">${v.diff ? `帳面との差 ${v.diff > 0 ? '+' : '−'}${yen(Math.abs(v.diff))}` : '帳面と一致'}</span>` : ''}</div>
     <details class="db-d"><summary class="k" style="margin-top:12px;color:var(--accent)">${+v.date.slice(5, 7)}月の日報の一覧・印刷・CSV</summary>
       <div class="mn-add" style="border:0"><button class="btn" type="button" id="np-print">${+v.date.slice(5, 7)}月分を印刷・PDFにする</button><button class="btn ghost" type="button" id="np-csv">CSVで書き出す</button></div>
-      <div class="np-wrap"><table class="np-m"><tr><th>日付</th><th class="n">入金</th><th class="n">出金</th><th class="n">振込</th><th class="n">本日残金</th><th></th></tr>${mo.map(d => `<tr><td><a href="#" data-npgo="${d.date}">${npJd(d.date)}</a></td><td class="n">${d.inSum ? yen(d.inSum) : ''}</td><td class="n">${d.outSum ? yen(d.outSum) : ''}</td><td class="n">${d.trSum ? yen(d.trSum) : ''}</td><td class="n">${d.rest == null ? '' : yen(d.rest)}</td><td>${!d.n ? '<span class="db-st ng">未記入</span>' : d.cands ? `<span class="db-st sun">候補 ${d.cands}</span>` : ''}${d.diff ? ' <span class="db-st ng">差あり</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="k">この月の記録はまだありません</td></tr>'}</table></div>
+      <div class="np-wrap"><table class="np-m"><tr><th>日付</th><th class="n">入金</th><th class="n">出金</th><th class="n">振込</th><th class="n">本日残金</th><th></th></tr>${mo.map(d => `<tr><td><a href="#" data-npgo="${d.date}">${npJd(d.date)}</a></td><td class="n">${d.inSum ? yen(d.inSum) : ''}</td><td class="n">${d.outSum ? yen(d.outSum) : ''}</td><td class="n">${d.trSum ? yen(d.trSum) : ''}</td><td class="n">${d.rest == null ? '' : yen(d.rest)}</td><td>${!d.n ? '<span class="db-st ng">未記入</span>' : d.cands ? `<span class="db-st sun">候補 ${d.cands}</span>` : ''}${d.diff ? ' <span class="db-st ng">差あり</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="k">この月の記録はありません</td></tr>'}</table></div>
     </details>
   </div>`;
   const go = d => { if (d) npLoad(d, true); };
@@ -988,7 +988,7 @@ function renderNippo() {
   if ($('np-all')) $('np-all').onclick = () => npAct({ op: 'takeall' });
   box.querySelectorAll('[data-nptake]').forEach(b => b.onclick = () => { const k = b.dataset.nptake, a = box.querySelector(`[data-npamt="${CSS.escape(k)}"]`), f = box.querySelector(`[data-npfee="${CSS.escape(k)}"]`); npAct({ op: 'take', key: k, amt: a ? a.value.trim() : '', fee: f ? f.value.trim() : '' }); });
   box.querySelectorAll('[data-npskip]').forEach(b => b.onclick = () => npAct({ op: 'skip', key: b.dataset.npskip }));
-  box.querySelectorAll('[data-npdel]').forEach(b => b.onclick = () => { if (confirm('この行を消しますか?(候補から入れた行は、候補に戻ります)')) npAct({ op: 'del', row: +b.dataset.npdel }); });
+  box.querySelectorAll('[data-npdel]').forEach(b => b.onclick = () => { if (confirm('この行を削除しますか?(候補から登録した行は、候補に戻ります)')) npAct({ op: 'del', row: +b.dataset.npdel }); });
   box.querySelectorAll('[data-npgo]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.npgo); });
   box.querySelectorAll('[data-npadd]').forEach(b => b.onclick = () => {
     const k = b.dataset.npadd, p = k === '入金' ? 'np-in' : k === '出金' ? 'np-out' : 'np-tr', amt = $(p + '-amt').value.trim();
@@ -1002,7 +1002,7 @@ function renderNippo() {
   };
   $('np-print').onclick = async () => {
     const r = await api({ kind: 'app_nippo', month: v.date.slice(0, 7), export: true }); if (!r.ok) { toast(r.error || '印刷できませんでした', 'ng'); return; }
-    if (!r.days.length) { toast('この月の記録はまだありません', 'ng'); return; }
+    if (!r.days.length) { toast('この月の記録はありません', 'ng'); return; }
     openPrint(npPrintHtml(r), { bare: true });
   };
 }
@@ -1036,9 +1036,9 @@ function npPrintHtml(r) {
   @page{size:A4;margin:12mm}</style>${r.days.map(page).join('')}`;
 }
 
-// ---------- 書類の箱(11/29): 自動で落ちる支払い・カード明細・お役所からの書類 ----------
+// ---------- 書類の箱(11/29): 自動引き落とし・カード明細・官公庁からの書類 ----------
 const RC_PAY = { card: 'カード', bank: '口座振替', cash: '振込・現金' };
-const CARD_STN = { open: ['レシート待ち', 'sun'], match: ['レシートと一致', 'ok'], recur: ['自動で落ちる支払い', 'ok'], exp: ['経費に計上', 'ok'], private: ['私用', ''], skip: ['計上しない', ''] };
+const CARD_STN = { open: ['レシート待ち', 'sun'], match: ['レシートと一致', 'ok'], recur: ['自動引き落とし', 'ok'], exp: ['経費に計上', 'ok'], private: ['私用', ''], skip: ['計上しない', ''] };
 const dbmd = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '';
 function renderDocBox() {
   const wrap = $('docbox'); if (!wrap) return;
@@ -1052,12 +1052,12 @@ function recurHtml() {
     : !x.on ? `<span class="db-st">${x.mon}月のみ</span>`
     : x.state === 'in' ? `<span class="db-st ok">今月 ${yen(x.cur)}</span>${x.changed ? ` <span class="db-st ${x.changed > 0 ? 'ng' : ''}">先月より${x.changed > 0 ? '+' : '−'}${yen(Math.abs(x.changed))}</span>` : ''}`
     : x.state === 'need' ? '<span class="db-st ng">今月の金額が未入力</span>' : `<span class="db-st">${x.day}日に計上</span>`;
-  const rows = its.map(x => `<div class="db-row"><div class="db-main"><b>${esc(x.item)}</b><div class="k">${x.cycle === 'year' ? `毎年${x.mon}月${x.day}日` : `毎月${x.day}日`}${x.pay ? ' ・ ' + RC_PAY[x.pay] : ''} ・ ${x.var ? '金額は毎月変わる' : yen(x.amount)}${x.match ? ' ・ 請求書の相手: ' + esc(x.match) : ''}</div><div class="db-sum">${st(x)}</div></div>
-    <div class="db-acts">${x.state === 'need' ? `<input inputmode="numeric" placeholder="今月の金額(円)" data-rcamt="${x.i}" style="width:9em" aria-label="${esc(x.item)}の今月の金額"><button class="btn sm" type="button" data-rcin="${x.i}">計上する</button>` : ''}${x.paid === null ? '' : x.paid ? `<button class="btn ghost sm" type="button" data-rcpaid="${x.i}" data-on="0">引き落とし確認済み</button>` : `<button class="btn sm" type="button" data-rcpaid="${x.i}" data-on="1">落ちた</button>`}<button class="btn ghost sm" type="button" data-rcx="${x.i}">外す</button></div></div>`).join('');
+  const rows = its.map(x => `<div class="db-row"><div class="db-main"><b>${esc(x.item)}</b><div class="k">${x.cycle === 'year' ? `毎年${x.mon}月${x.day}日` : `毎月${x.day}日`}${x.pay ? ' ・ ' + RC_PAY[x.pay] : ''} ・ ${x.var ? '金額は毎月変わる' : yen(x.amount)}${x.match ? ' ・ 請求元: ' + esc(x.match) : ''}</div><div class="db-sum">${st(x)}</div></div>
+    <div class="db-acts">${x.state === 'need' ? `<input inputmode="numeric" placeholder="今月の金額(円)" data-rcamt="${x.i}" style="width:9em" aria-label="${esc(x.item)}の今月の金額"><button class="btn sm" type="button" data-rcin="${x.i}">計上する</button>` : ''}${x.paid === null ? '' : x.paid ? `<button class="btn ghost sm" type="button" data-rcpaid="${x.i}" data-on="0">引き落とし確認済み</button>` : `<button class="btn sm" type="button" data-rcpaid="${x.i}" data-on="1">引き落とし確認</button>`}<button class="btn ghost sm" type="button" data-rcx="${x.i}">削除</button></div></div>`).join('');
   const opt = (a, v) => a.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('');
-  return `<h1 class="sub">自動で落ちる支払い${its.length ? ` <span class="k">今月の見込み ${yen(R.total || 0)}</span>` : ''}</h1><div class="card">
-    <p class="k" style="margin:0 0 4px">家賃・リース・電気・通信・保険・ソフト代など、毎月(または毎年)自動で引き落とされる支払いの台帳です。金額が同じものは、決めた日を過ぎると帳簿に計上します。金額が毎月変わるものは、検針票や請求書を撮影するか、ここで今月の金額を入力してください。通帳はお預かりしません。口座振替は、通帳で確認したら「落ちた」を押してください。</p>
-    ${rows || '<p class="k" style="margin:8px 0 0">まだ登録がありません。</p>'}
+  return `<h1 class="sub">自動引き落とし${its.length ? ` <span class="k">今月の見込み ${yen(R.total || 0)}</span>` : ''}</h1><div class="card">
+    <p class="k" style="margin:0 0 4px">家賃・リース料・電気料金・通信費・保険料・ソフトウェア利用料など、毎月(または毎年)自動で引き落とされる支払いの台帳です。金額が一定のものは、引き落とし日を過ぎると帳簿に計上します。金額が毎月変わるものは、検針票や請求書を撮影するか、ここで今月の金額を入力してください。通帳はお預かりしません。口座振替は、通帳で確認したら「引き落とし確認」を押してください。</p>
+    ${rows || '<p class="k" style="margin:8px 0 0">登録はありません。</p>'}
     <details class="db-d"${its.length ? '' : ' open'}><summary class="k" style="margin-top:12px;color:var(--accent)">＋ 支払いを登録する</summary>
     <div class="db-form">
       <label>内容<input id="rc-item" maxlength="40" placeholder="例: 電気代"></label>
@@ -1068,7 +1068,7 @@ function recurHtml() {
       <label>引き落とし日<input id="rc-day" inputmode="numeric" placeholder="1〜28"></label>
       <label>払い方<select id="rc-pay">${opt([['', '選択しない'], ['bank', '口座振替'], ['card', 'カード'], ['cash', '振込・現金']], '')}</select></label>
       <label>科目<select id="rc-acct"><option value="">自動で判定</option>${(D.expAccts || []).map(a => `<option>${esc(a)}</option>`).join('')}</select></label>
-      <label class="wide">請求書・明細に書かれる相手の名前(任意)<input id="rc-match" maxlength="40" placeholder="例: 東京電力 (撮った請求書やカード明細と自動で照合します)"></label>
+      <label class="wide">請求書・明細に記載される請求元の名称(任意)<input id="rc-match" maxlength="40" placeholder="例: 東京電力 (撮った請求書やカード明細と自動で照合します)"></label>
       <div class="wide"><button class="btn" type="button" id="rc-go">登録する</button></div>
     </div></details></div>`;
 }
@@ -1078,14 +1078,14 @@ function cardHtml() {
     const n = s.n || {}, cand = s.cands || [];
     const lines = s.lines.map(l => { const t = CARD_STN[l.st] || [l.st, '']; return `<div class="db-row"><div class="db-main">${esc(dbmd(l.d))} ${esc(l.shop)} <b>${yen(l.amt)}</b><div class="db-sum"><span class="db-st ${t[1]}">${t[0]}</span>${l.memo && (l.st === 'match' || l.st === 'recur') ? `<span class="k">${esc(l.memo)}</span>` : ''}</div></div>
       <div class="db-acts">${l.st === 'open' ? `<button class="btn sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="exp">経費に計上</button><button class="btn ghost sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="private">私用</button><button class="btn ghost sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="skip">計上しない</button>` : l.st === 'private' || l.st === 'skip' ? `<button class="btn ghost sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="reopen">戻す</button>` : ''}</div></div>`; }).join('');
-    const cands = cand.map(c => { const l = s.lines.find(x => x.shop === c.shop && x.st !== 'recur'); return l ? `<div class="db-row"><div class="db-main">${esc(c.shop)} <span class="k">毎月 ${yen(c.amt)} ほど</span></div><div class="db-acts"><button class="btn ghost sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="recur">自動で落ちる支払いに登録</button></div></div>` : ''; }).join('');
+    const cands = cand.map(c => { const l = s.lines.find(x => x.shop === c.shop && x.st !== 'recur'); return l ? `<div class="db-row"><div class="db-main">${esc(c.shop)} <span class="k">毎月 ${yen(c.amt)} ほど</span></div><div class="db-acts"><button class="btn ghost sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="recur">自動引き落としに登録</button></div></div>` : ''; }).join('');
     return `<details class="db-d card" style="margin-top:12px"${n.open ? ' open' : ''}><summary><div class="row"><span><b>${esc(s.card)}</b> <span class="k">${+s.month.slice(5)}月分${s.pay ? ' ・ ' + dbmd(s.pay) + '引き落とし' : ''}</span></span><span class="big" style="font-size:18px">${yen(s.total)}</span></div>
-      <div class="db-sum">${n.match ? `<span class="db-st ok">レシートと一致 ${n.match}件</span>` : ''}${n.recur ? `<span class="db-st ok">自動で落ちる支払い ${n.recur}件</span>` : ''}${n.exp ? `<span class="db-st ok">経費に計上 ${n.exp}件</span>` : ''}${n.open ? `<span class="db-st sun">レシート待ち ${n.open}件</span>` : ''}${(n.private || 0) + (n.skip || 0) ? `<span class="db-st">計上しない ${(n.private || 0) + (n.skip || 0)}件</span>` : ''}</div></summary>
-      ${cand.length && cands ? `<p class="k" style="margin:12px 0 0"><b>毎月出ていそうな支払い</b>(前の月の明細にも同じ利用先があります)</p>${cands}` : ''}
+      <div class="db-sum">${n.match ? `<span class="db-st ok">レシートと一致 ${n.match}件</span>` : ''}${n.recur ? `<span class="db-st ok">自動引き落とし ${n.recur}件</span>` : ''}${n.exp ? `<span class="db-st ok">経費に計上 ${n.exp}件</span>` : ''}${n.open ? `<span class="db-st sun">レシート待ち ${n.open}件</span>` : ''}${(n.private || 0) + (n.skip || 0) ? `<span class="db-st">計上しない ${(n.private || 0) + (n.skip || 0)}件</span>` : ''}</div></summary>
+      ${cand.length && cands ? `<p class="k" style="margin:12px 0 0"><b>定期的な支払いの候補</b>(前の月の明細にも同じ利用先があります)</p>${cands}` : ''}
       <div style="margin-top:8px">${lines}</div></details>`;
   };
   return `<h1 class="sub">カード明細${C.open ? ` <span class="db-st sun">レシート待ち ${C.open}件</span>` : ''}</h1><div class="card">
-    <p class="k" style="margin:0">カード会社の利用明細を撮影するか、カード会社のサイトから落としたPDF・CSVを取り込むと、撮影済みのレシートと日付・金額で照合します。明細の行はそのままでは経費に計上しないため、レシートと二重になりません。レシートが見つからない支払いだけ、「経費に計上」「私用」を選んでください。引き落としは、支払いの一覧に1件で入ります。</p>
+    <p class="k" style="margin:0">カード会社の利用明細を撮影するか、カード会社のサイトからダウンロードしたPDF・CSVを取り込むと、撮影済みのレシートと日付・金額で照合します。明細の行はそのままでは経費に計上しないため、レシートと二重になりません。レシートが見つからない支払いのみ、「経費に計上」「私用」を選んでください。引き落としは、支払いの一覧に1件で入ります。</p>
     <div class="mn-add"><label class="btn ghost">カード明細(PDF・CSV)を取り込む<input type="file" id="cd-doc" accept=".pdf,.csv,.txt,application/pdf,text/csv,text/plain" hidden></label><button class="btn ghost" type="button" data-empty="cam">明細を撮影する</button></div>
     <div id="cd-out" class="k" style="margin-top:8px" hidden></div></div>${ss.map(one).join('')}`;
 }
@@ -1094,8 +1094,8 @@ function noticeHtml() {
   const today = new Date().toLocaleDateString('sv-SE'), soon = new Date(Date.now() + 14 * 864e5).toLocaleDateString('sv-SE');
   const row = n => `<div class="db-row"><div class="db-main"><b>${esc(n.what)}</b> <span class="k">${esc(n.from)}</span><div class="db-sum">${n.due ? `<span class="db-st ${!n.done && n.due < today ? 'ng' : !n.done && n.due <= soon ? 'sun' : ''}">期限 ${dbmd(n.due)}${!n.done && n.due < today ? '(過ぎています)' : ''}</span>` : '<span class="db-st">期限の記載なし</span>'}${n.done ? `<span class="db-st ok">対応済み ${dbmd(n.done)}</span>` : ''}</div></div>
     <div class="db-acts">${n.done ? `<button class="btn ghost sm" type="button" data-ntid="${n.id}" data-op="undo">未対応に戻す</button>` : `<button class="btn sm" type="button" data-ntid="${n.id}" data-op="done">対応済みにする</button>`}<button class="btn ghost sm" type="button" data-ntid="${n.id}" data-op="remove">削除</button></div></div>`;
-  return `<h1 class="sub">お役所からの書類${open.length ? ` <span class="k">未対応 ${open.length}件</span>` : ''}</h1><div class="card">
-    <p class="k" style="margin:0">税務署・市区町村・年金事務所・保健所などからの納付書や通知を撮影すると、期限つきで残します。金額のある納付書は支払いの一覧に入り、期限が近づくと毎月1日・20日にお知らせします。経費になるかどうか(租税公課など)は、税理士さんにご確認ください。</p>
+  return `<h1 class="sub">官公庁からの書類${open.length ? ` <span class="k">未対応 ${open.length}件</span>` : ''}</h1><div class="card">
+    <p class="k" style="margin:0">税務署・市区町村・年金事務所・保健所などからの納付書や通知を撮影すると、期限つきで残します。金額のある納付書は支払いの一覧に入り、期限が近づくと毎月1日・20日にお知らせします。経費になるかどうか(租税公課など)は、税理士にご確認ください。</p>
     ${open.map(row).join('') || '<p class="k" style="margin:8px 0 0">未対応の書類はありません。</p>'}
     ${done.length ? `<details class="db-d"><summary class="k" style="margin-top:12px;color:var(--accent)">対応済み ${done.length}件</summary>${done.map(row).join('')}</details>` : ''}</div>`;
 }
@@ -1110,7 +1110,7 @@ function bindDocBox(w) {
   };
   w.querySelectorAll('[data-rcin]').forEach(b => b.onclick = () => { const x = its[b.dataset.rcin], inp = w.querySelector(`[data-rcamt="${b.dataset.rcin}"]`); if (!x || !inp.value.trim()) { inp && inp.focus(); return; } setValueX({ field: 'recur', value: { op: 'amount', item: x.item, amount: inp.value.trim() } }); });
   w.querySelectorAll('[data-rcpaid]').forEach(b => b.onclick = () => { const x = its[b.dataset.rcpaid]; if (x) setValueX({ field: 'recur', value: { op: 'paid', item: x.item, on: b.dataset.on === '1' } }); });
-  w.querySelectorAll('[data-rcx]').forEach(b => b.onclick = () => { const x = its[b.dataset.rcx]; if (x && confirm(x.item + 'を台帳から外しますか?(帳簿に計上済みの月の分は残ります)')) setValueX({ field: 'recur', value: { op: 'remove', item: x.item } }); });
+  w.querySelectorAll('[data-rcx]').forEach(b => b.onclick = () => { const x = its[b.dataset.rcx]; if (x && confirm(x.item + 'を台帳から削除しますか?(帳簿に計上済みの月の分は残ります)')) setValueX({ field: 'recur', value: { op: 'remove', item: x.item } }); });
   w.querySelectorAll('[data-cdl]').forEach(b => b.onclick = () => setValueX({ field: 'cardline', value: { id: b.dataset.sid, row: +b.dataset.cdl, op: b.dataset.op } }));
   w.querySelectorAll('[data-ntid]').forEach(b => b.onclick = () => { if (b.dataset.op === 'remove' && !confirm('この書類の記録を削除しますか?')) return; setValueX({ field: 'notice', value: { id: b.dataset.ntid, op: b.dataset.op } }); });
   if ($('cd-doc')) $('cd-doc').onchange = async () => {
@@ -3247,17 +3247,17 @@ $('ct-go').onclick = async () => {
     $('ct-text').value = '';
     if (out.sent) { box.innerHTML = '<div class="sup-ans"><p>担当者に送信しました。回答はこの画面とLINEでお知らせします。</p></div>'; loadSup(); return; }
     box.innerHTML = `<div class="sup-ans"><div class="who">AIの回答</div><p>${esc(out.answer)}</p></div>
-      <p class="k" style="margin:12px 0 8px">${out.needHuman ? 'この内容は担当の確認が必要かもしれません。' : '解決しましたか?'}</p>
+      <p class="k" style="margin:12px 0 8px">${out.needHuman ? 'この内容は担当者の確認が必要な可能性があります。' : '解決しましたか?'}</p>
       <div class="ask" style="margin:0"><button class="btn ${out.needHuman ? '' : 'ghost'}" type="button" id="sup-h">担当者に問い合わせる</button><button class="btn ${out.needHuman ? 'ghost' : ''}" type="button" id="sup-ok">解決しました</button></div>
       <div id="sup-note" hidden style="margin-top:8px"><textarea id="sup-note-t" rows="3" maxlength="2000" placeholder="担当者への補足があればご入力ください(任意)" aria-label="担当者への補足"></textarea><div class="ask"><button class="btn" type="button" id="sup-send">担当者に送信</button></div></div>`;
-    $('sup-ok').onclick = async () => { await api({ kind: 'sup_solved', id: out.id }); box.innerHTML = '<div class="sup-ans"><p>解決してよかったです。ほかにもご不明な点があれば、いつでもお問い合わせください。</p></div>'; chat('解決してよかったです', 'heart'); };
+    $('sup-ok').onclick = async () => { await api({ kind: 'sup_solved', id: out.id }); box.innerHTML = '<div class="sup-ans"><p>ご確認いただきありがとうございます。ほかにもご不明な点があれば、いつでもお問い合わせください。</p></div>'; chat('解決してよかったです', 'heart'); };
     $('sup-h').onclick = () => { $('sup-note').hidden = false; $('sup-note-t').focus(); };
     $('sup-send').onclick = async () => {
       const r = await api({ kind: 'sup_human', id: out.id, text: $('sup-note-t').value.trim() });
       if (!r.ok) { chat(r.error || '送信できませんでした'); return; }
       box.innerHTML = '<div class="sup-ans"><p>担当者に送信しました。回答はこの画面とLINEでお知らせします。</p></div>'; chat('担当者に送信しました', 'heart'); loadSup();
     };
-  } catch (e) { box.innerHTML = `<div class="sup-ans"><p>${esc((e && e.message) || '送れませんでした。電波のよいところでもう一度どうぞ')}</p></div>`; }
+  } catch (e) { box.innerHTML = `<div class="sup-ans"><p>${esc((e && e.message) || '送信できませんでした。通信環境の良い場所で再度お試しください')}</p></div>`; }
   finally { go.disabled = false; }
 };
 // これまでのお問い合わせ(担当からのお返事があれば、設定に印)
@@ -3293,7 +3293,7 @@ function renderHygPlan(own) {
   const canG = own || perm('recipe');
   const cls = H.classes, packs = H.packs || [];
   const nOk = H.items.filter(x => x.c).length;
-  box.innerHTML = `<p class="k" style="margin:0 0 10px">保健所の確認では「計画」と「記録」の両方が求められます。業種の手引書に沿ったひな形の文が入っています。店舗の運用に合わせて段落ごとに直し、印刷して保管してください。</p>
+  box.innerHTML = `<p class="k" style="margin:0 0 10px">保健所の確認では「計画」と「記録」の両方が求められます。業種の手引書に沿ったひな形の文が入っています。店舗の運用に合わせて段落ごとに修正し、印刷して保管してください。</p>
     <div class="hd-meta">
       <label>手引書(業種で自動)<b>${esc(H.name)}</b><span class="k" style="font-size:12px">設定の「業種」を変えると、ひな形も切りかわります</span></label>
       <label>食品衛生責任者${own ? `<span class="hd-in"><input id="hd-resp" value="${esc(H.resp)}" maxlength="30" placeholder="氏名"><button class="btn ghost sm" type="button" id="hd-resp-go">決定</button></span>` : `<b>${esc(H.resp || '未記入')}</b>`}</label>
@@ -3304,14 +3304,14 @@ function renderHygPlan(own) {
       <h3 class="hd-title">${esc(H.title)}</h3>
       <p class="hd-p">${esc(H.intro)}</p>
       ${H.chapters.map((c, i) => `<details class="hd-ch"${hpOpen === i ? ' open' : ''} data-hdch="${i}"><summary>${esc(c.h)} <span class="k">${c.paras.length}段落${c.paras.some(p => p.edited) ? '・お店の文あり' : ''}</span></summary>
-        ${c.paras.map(p => `<div class="hd-para${p.edited ? ' ed' : ''}"><p>${esc(p.text)}</p>${own ? `<button class="btn ghost sm" type="button" data-hde="${p.key}">直す</button>` : ''}
+        ${c.paras.map(p => `<div class="hd-para${p.edited ? ' ed' : ''}"><p>${esc(p.text)}</p>${own ? `<button class="btn ghost sm" type="button" data-hde="${p.key}">修正</button>` : ''}
           ${own ? `<div class="hd-edit" id="hde-${p.key.replace('.', '-')}" hidden><textarea rows="4" maxlength="600">${esc(p.text)}</textarea><div class="ask"><button class="btn sm" type="button" data-hds="${p.key}">保存</button>${p.edited ? `<button class="btn ghost sm" type="button" data-hdr="${p.key}">ひな形の文に戻す</button>` : ''}</div></div>` : ''}</div>`).join('')}
       </details>`).join('')}
     </div>
     <h2 class="ch" style="margin-top:16px">別紙-1 製品の分類 <span class="k">${nOk}/${H.items.length}品 設定済み</span></h2>
     <p class="k" style="margin:0 0 8px">${H.tpl === 'kashi' ? '手引書の5つの分類と包装の区分を、商品ごとに選んでください。季節の商品には印を付けます。' : '温度管理の方法で、メニューを3つのグループに分けてください。'}</p>
     <div class="scroll"><table class="hd-pt"><thead><tr><th>商品</th><th>分類</th>${packs.length ? '<th>包装</th><th>季節</th>' : ''}</tr></thead><tbody>
-      ${H.items.map((x, i) => `<tr><td>${esc(x.name)}</td><td><select data-hdc="${i}"${canG ? '' : ' disabled'} aria-label="分類"><option value="">選ぶ</option>${cls.map(c => `<option value="${c[0]}"${x.c === c[0] ? ' selected' : ''}>第${c[0]} ${esc(c[1])}</option>`).join('')}</select></td>${packs.length ? `<td><select data-hdp="${i}"${canG ? '' : ' disabled'} aria-label="包装"><option value="">選ぶ</option>${packs.map(p => `<option${x.p === p ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></td><td><input type="checkbox" data-hdsn="${i}"${x.s ? ' checked' : ''}${canG ? '' : ' disabled'} aria-label="季節の商品"></td>` : ''}</tr>`).join('') || `<tr><td colspan="4" class="k">商品がまだありません</td></tr>`}
+      ${H.items.map((x, i) => `<tr><td>${esc(x.name)}</td><td><select data-hdc="${i}"${canG ? '' : ' disabled'} aria-label="分類"><option value="">選択</option>${cls.map(c => `<option value="${c[0]}"${x.c === c[0] ? ' selected' : ''}>第${c[0]} ${esc(c[1])}</option>`).join('')}</select></td>${packs.length ? `<td><select data-hdp="${i}"${canG ? '' : ' disabled'} aria-label="包装"><option value="">選択</option>${packs.map(p => `<option${x.p === p ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></td><td><input type="checkbox" data-hdsn="${i}"${x.s ? ' checked' : ''}${canG ? '' : ' disabled'} aria-label="季節の商品"></td>` : ''}</tr>`).join('') || `<tr><td colspan="4" class="k">商品が未登録です</td></tr>`}
     </tbody></table></div>
     <h2 class="ch" style="margin-top:16px">別紙-2 衛生的な手洗い</h2>
     <ol class="hd-hw">${H.handwash.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
@@ -3323,7 +3323,7 @@ function renderHygPlan(own) {
   if ($('hd-made')) $('hd-made').onchange = e => save({ made: e.target.value });
   if ($('hd-rev')) $('hd-rev').onchange = e => save({ rev: e.target.value });
   box.querySelectorAll('[data-hdch]').forEach(d => d.ontoggle = () => { if (d.open) hpOpen = +d.dataset.hdch; else if (hpOpen === +d.dataset.hdch) hpOpen = -1; });
-  box.querySelectorAll('[data-hde]').forEach(b => b.onclick = () => { const e = $('hde-' + b.dataset.hde.replace('.', '-')); e.hidden = !e.hidden; b.textContent = e.hidden ? '直す' : '閉じる'; if (!e.hidden) e.querySelector('textarea').focus(); });
+  box.querySelectorAll('[data-hde]').forEach(b => b.onclick = () => { const e = $('hde-' + b.dataset.hde.replace('.', '-')); e.hidden = !e.hidden; b.textContent = e.hidden ? '修正' : '閉じる'; if (!e.hidden) e.querySelector('textarea').focus(); });
   box.querySelectorAll('[data-hds]').forEach(b => b.onclick = () => save({ para: b.dataset.hds, text: $('hde-' + b.dataset.hds.replace('.', '-')).querySelector('textarea').value }));
   box.querySelectorAll('[data-hdr]').forEach(b => b.onclick = () => save({ para: b.dataset.hdr, text: '' }));
   const prodSave = i => { const x = H.items[i], c = box.querySelector(`[data-hdc="${i}"]`), p = box.querySelector(`[data-hdp="${i}"]`), s = box.querySelector(`[data-hdsn="${i}"]`); save({ prod: x.name, c: c.value, p: p ? p.value : '', s: s ? s.checked : false }); };
@@ -3409,7 +3409,7 @@ function renderHyg() {
   const fx = $('hyg-fix');
   fx.hidden = !t.fixes.length;
   fx.innerHTML = t.fixes.length ? `<h2 class="ch">対応を残す <span class="pill warn">${t.fixes.length}件</span></h2><p class="k" style="margin:0 0 8px">基準を外れた記録には、実施した対応を残します。保健所の確認でも参照される項目です。</p>
-    ${t.fixes.map((f, i) => `<div style="margin-top:12px"><b>${esc(f.label)}</b><div class="fx-chips">${fixActs(f).map(a => `<button type="button" data-fxa="${i}">${esc(a)}</button>`).join('')}</div><div class="ask" style="margin-top:4px"><input id="fx-${i}" placeholder="例: 扉を閉め直し、30分後に4℃を確認" style="flex:1;min-width:0;width:auto"><button class="btn ghost" type="button" data-fx="${i}">残す</button></div></div>`).join('')}` : '';
+    ${t.fixes.map((f, i) => `<div style="margin-top:12px"><b>${esc(f.label)}</b><div class="fx-chips">${fixActs(f).map(a => `<button type="button" data-fxa="${i}">${esc(a)}</button>`).join('')}</div><div class="ask" style="margin-top:4px"><input id="fx-${i}" placeholder="例: 扉を閉め直し、30分後に4℃を確認" style="flex:1;min-width:0;width:auto"><button class="btn ghost" type="button" data-fx="${i}">記録</button></div></div>`).join('')}` : '';
   fx.querySelectorAll('[data-fxa]').forEach(b => b.onclick = () => { const inp = $('fx-' + b.dataset.fxa), v = inp.value.trim(); inp.value = v ? v + '、' + b.textContent : b.textContent; inp.focus(); });
   fx.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { const f = t.fixes[b.dataset.fx], text = $('fx-' + b.dataset.fx).value.trim(); if (!text) { $('fx-' + b.dataset.fx).focus(); return; } setValueX({ field: 'hygfix', value: { sheet: f.sheet, row: f.row, text } }); });
   // 体調チェック表(1人ずつ)
@@ -3421,9 +3421,9 @@ function renderHyg() {
       const st = r ? `<span class="pill ${r.j === '要注意' ? 'warn' : r.j === '休み' ? 'gray' : ''}">${r.j === 'OK' ? '記録済み' : esc(r.j)}</span>` : '<span class="pill gray">未記録</span>';
       const body = r ? (r.j === '休み' ? '' : `<div class="hc-marks">${H.cols.map((c, j) => `<span class="hc-m ${r.v[j] === '×' ? 'ng' : ''}">${esc(c)} ${r.v[j] === '×' ? '×' : '○'}</span>`).join('')}</div>`)
         : can ? `<div class="hc-marks">${H.cols.map((c, j) => `<button type="button" class="hc-t" data-hp="${i}" data-j="${j}" aria-pressed="true">${esc(c)} <b>○</b></button>`).join('')}</div>
-          <div class="ask" style="margin-top:8px"><button class="btn sm" type="button" data-hgo="${i}">つける</button>${own && !mine ? `<button class="btn ghost sm" type="button" data-hoff="${i}">休み</button>` : ''}</div>` : '';
+          <div class="ask" style="margin-top:8px"><button class="btn sm" type="button" data-hgo="${i}">記録する</button>${own && !mine ? `<button class="btn ghost sm" type="button" data-hoff="${i}">休み</button>` : ''}</div>` : '';
       return `<div class="hpx"><div class="row"><b>${esc(p.name)}</b>${st}</div>${body}</div>`; }).join('')}
-    <p class="k" style="margin:12px 0 0">○は「問題なし」です。該当する項目を押して×にします(発熱・せき、下痢・おう吐、手の傷は、症状があれば×。手洗い・服装は、できていなければ×)。</p>`;
+    <p class="k" style="margin:12px 0 0">○は「問題なし」です。該当する項目を押して×にします(発熱・せき、下痢・おう吐、手の傷は、症状があれば×。手洗い・服装は、不十分な場合は×)。</p>`;
   $('hyg-health').querySelectorAll('.hc-t').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.querySelector('b').textContent = on ? '○' : '×'; b.classList.toggle('ng', !on); });
   $('hyg-health').querySelectorAll('[data-hgo]').forEach(b => b.onclick = () => { const i = b.dataset.hgo, marks = [...$('hyg-health').querySelectorAll(`.hc-t[data-hp="${i}"]`)].map(x => x.getAttribute('aria-pressed') === 'true'); setValueX({ field: 'health', value: { person: ppl[i].name, marks } }); });
   $('hyg-health').querySelectorAll('[data-hoff]').forEach(b => b.onclick = () => setValueX({ field: 'health', value: { person: ppl[b.dataset.hoff].name, off: true } }));
@@ -3459,7 +3459,7 @@ function renderHyg() {
 function hygHealthPrint(mo) {
   const M = D.hyg.months[mo] || {}, hp = M.health || {}, cols = ((D.hyg.today || {}).health || {}).cols || [], H = D.hyg.doc || {};
   const people = [...new Set(Object.values(hp).flatMap(x => Object.keys(x)))];
-  if (!people.length) { toast('この月の体調チェックの記録はまだありません', 'ng'); return; }
+  if (!people.length) { toast('この月の体調チェックの記録はありません', 'ng'); return; }
   const [y, m] = mo.split('-').map(Number), n = new Date(y, m, 0).getDate(), wd = d => '日月火水木金土'[new Date(y, m - 1, d).getDay()], key = d => `${mo}-${String(d).padStart(2, '0')}`;
   const page = p => `<section class="hhp"><h2>体調チェック表</h2><div class="m"><span>氏名 <b>${esc(p)}</b></span><span>${y}年${m}月</span><span>${esc(D.shop)}</span><span>責任者 ${esc(H.resp || '　　　　　')}</span></div>
     <table><tr><th>日</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}<th>判定</th><th>対応</th><th>確認</th></tr>
@@ -3658,7 +3658,7 @@ function expForm() {
     ${cf.map((x, i) => `<div class="row" style="padding:4px 0"><span>${esc(x.name)} ${x.rate}%</span><button class="btn ghost sm" type="button" data-cfx="${i}">外す</button></div>`).join('')}
     <div class="mn-add"><input id="cf-name" placeholder="販路の名前(例: 道の駅)" maxlength="20" style="flex:1 1 140px;min-width:0"><input id="cf-rate" inputmode="decimal" placeholder="手数料(%)" style="width:110px"><button class="btn" type="button" id="cf-go">登録</button></div></details>
   <details style="margin-top:12px"><summary class="k" style="cursor:pointer">レシートのない経費を入力(家賃・電気代など)</summary><div class="mn-add"><input id="ex-date" type="date" value="${new Date().toLocaleDateString('sv-SE')}" aria-label="日付"><input id="ex-item" placeholder="内容(例: 電気代)" maxlength="40"><input id="ex-amt" inputmode="numeric" placeholder="金額(円)"><select id="ex-acct" aria-label="科目"><option value="">科目は自動で判定</option>${(D.expAccts || []).map(a => `<option>${esc(a)}</option>`).join('')}</select>${SH('privatepay') ? '' : `<select id="ex-pay" aria-label="支払額"><option value="shop">店の資金で支払った</option><option value="owner">店主が立て替えた</option><option value="private">店の資金で私用の物を購入した</option></select>`}<button class="btn" type="button" id="ex-go">記録する</button></div><p class="k" style="margin:8px 0 0">${VIA}「経費 電気代 8000」と入力しても記録できます。${SH('privatepay') ? '' : '私用の物は経費にせず「事業主貸」として分けます。'}</p></details>
-  <p class="k" style="margin:12px 0 0">家賃・リース・電気代など、自動で引き落とされる支払いは、帳簿の「自動で落ちる支払い」で登録できます。</p>
+  <p class="k" style="margin:12px 0 0">家賃・リース・電気代など、自動で引き落とされる支払いは、帳簿の「自動引き落とし」で登録できます。</p>
   <details style="margin-top:12px"><summary class="k" style="cursor:pointer">経費の科目を追加${(D.expExtra || []).length ? ': ' + D.expExtra.map(esc).join('・') : ''}</summary>
     <p class="k" style="margin:8px 0">標準の科目のほかに、店舗で使用する科目を追加できます(例: 荷造運賃、支払手数料)。</p>
     ${(D.expExtra || []).map((x, i) => `<div class="row" style="padding:4px 0"><span>${esc(x)}</span><button class="btn ghost sm" type="button" data-eax="${i}">外す</button></div>`).join('')}
@@ -3774,7 +3774,7 @@ function renderSales() {
     ${items.length ? `<div class="card"><p style="margin:0 0 8px"><b>商品ごとの粗利</b> <span class="k">売上 − 材料費</span></p>${barsH(items.slice(0, 8).map(n => ({ l: n, v: o.items[n].amount - o.items[n].cost })), 'var(--c-sales)')}<table><tr><td class="k">商品</td><td class="n k">数</td><td class="n k">売上</td><td class="n k">粗利</td></tr>${items.map(n => { const x = o.items[n], g = x.amount - x.cost; return `<tr><td>${esc(n)}${x.unit == null ? ' <span class="pill warn">重さ待ち</span>' : ''}</td><td class="n">${x.qty}</td><td class="n">${yen(x.amount)}</td><td class="n"><b>${yen(g)}</b><br><span class="k">${x.amount ? Math.round(g / x.amount * 100) : 0}%</span></td></tr>`; }).join('')}</table>
       <p class="k" style="margin:8px 0 0">人件費・光熱費などは含みません。材料費のみを差し引いた額です</p></div>` : ''}
     ${unk.length ? `<div class="card"><p style="margin:0 0 8px"><b>レジの商品名と商品の対応付け</b></p><p class="k" style="margin:0 0 8px">レジで商品ごとに登録している名前に、ピタット原価の商品を対応付けると粗利が表示されます。部門(和菓子など)はそのままで構いません</p>
-      ${unk.map((u, i) => `<div class="ask"><span style="min-width:7em">${esc(u)} <span class="k">${yen(o.unknown[u])}</span></span><select id="ra-${i}" style="font:inherit;font-size:14px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)"><option value="">選ぶ</option>${D.products.map(p => `<option>${esc(p.name)}</option>`).join('')}</select><button class="btn ghost" type="button" data-ra="${i}" data-reg="${esc(u)}">対応付ける</button></div>`).join('')}</div>` : ''}`;
+      ${unk.map((u, i) => `<div class="ask"><span style="min-width:7em">${esc(u)} <span class="k">${yen(o.unknown[u])}</span></span><select id="ra-${i}" style="font:inherit;font-size:14px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)"><option value="">選択</option>${D.products.map(p => `<option>${esc(p.name)}</option>`).join('')}</select><button class="btn ghost" type="button" data-ra="${i}" data-reg="${esc(u)}">対応付ける</button></div>`).join('')}</div>` : ''}`;
   $('sales-box').querySelectorAll('[data-ra]').forEach(b => b.onclick = () => { const p = $('ra-' + b.dataset.ra).value; if (!p) return; setValueX({ field: 'regalias', reg: b.dataset.reg, product: p }); });
 }
 // ---------- 発信: SNSに投稿する画像・店頭掲示物(ポップ・値札・貼り紙)・投稿の予定表 ----------
