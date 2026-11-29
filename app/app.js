@@ -2300,10 +2300,12 @@ const OPT_LIST = [
   { id: 'ev', name: '出店(催事・キッチンカー)', what: '内訳は催事とキッチンカーです。持ち込み表・準備表、出店先ごとの成績表(A4・Excel)、申込の締め切りと出店日の予定・前日のお知らせを使えます。出店の登録・記録・書類の期限管理は、オプションなしでもご利用いただけます', go: ['出店の画面を開く', () => show('ev')] }
 ];
 const OPT_PRICE = '月額 1,100円(税込)';
+// 11/29 オプションは案内から外した。すでに使っているお店にだけ、使っているものを出す(新しい申し込みは受けない)
+const optInUse = () => { const c = D.connOpts || {}; return OPT_LIST.some(o => c[o.id]); };
 function optBox() {
   const c = D.connOpts || {};
-  return OPT_LIST.map(o => `<div class="opt-row"><div><b>${o.name}</b> ${c[o.id] ? '<span class="pill">ご利用中</span>' : '<span class="pill gray">未申込</span>'}<div class="k">${o.what}</div><div class="k">${OPT_PRICE}</div></div><div class="opt-acts">${c[o.id] ? `<button class="btn" type="button" data-optgo="${o.id}">${o.go[0]}</button>` : ''}<button class="btn ${c[o.id] ? 'ghost' : ''}" type="button" data-opt="${o.id}" data-on="${c[o.id] ? '0' : '1'}">${c[o.id] ? '解約する' : '申し込む'}</button></div></div>`).join('')
-    + `<p class="k" style="margin:8px 0 0">商品規格書の書き出しは、卸の機能(スタンダードプラン以上)に含まれます${c.spec ? '' : '。現在のプランではご利用いただけません'}。</p>`;
+  return OPT_LIST.filter(o => c[o.id]).map(o => `<div class="opt-row"><div><b>${o.name}</b> ${c[o.id] ? '<span class="pill">ご利用中</span>' : '<span class="pill gray">未申込</span>'}<div class="k">${o.what}</div><div class="k">${OPT_PRICE}</div></div><div class="opt-acts">${c[o.id] ? `<button class="btn" type="button" data-optgo="${o.id}">${o.go[0]}</button>` : ''}<button class="btn ${c[o.id] ? 'ghost' : ''}" type="button" data-opt="${o.id}" data-on="${c[o.id] ? '0' : '1'}">${c[o.id] ? '解約する' : '申し込む'}</button></div></div>`).join('')
+    + (c.spec ? '<p class="k" style="margin:8px 0 0">商品規格書の書き出しは、卸の機能に含まれます。</p>' : '');
 }
 function optConfirm(id, on) {
   const o = OPT_LIST.find(x => x.id === id); if (!o) return;
@@ -3165,7 +3167,7 @@ function renderSet() {
     `) + grp('お知らせ', 'hyg', `
     <div class="set-row"><span>衛生記録のお知らせ<br><span class="k">未記録の場合に、LINEでお知らせする時刻</span></span><div class="seg" id="hygnotice" style="flex-wrap:wrap;justify-content:flex-end">${[['off', '送らない'], ['9', '9時'], ['12', '12時'], ['15', '15時'], ['17', '17時'], ['19', '19時'], ['21', '21時']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String((D.shopInfo || {}).hygNotice || '17') === v}">${l}</button>`).join('')}</div></div>
     <div class="set-row"><span>定休日<br><span class="k">衛生記録のお知らせを停止</span></span><div class="seg" id="closed">${['月', '火', '水', '木', '金', '土', '日'].map(w => `<button type="button" data-w="${w}" aria-pressed="${((D.shopInfo || {}).closed || '').includes(w)}">${w}</button>`).join('')}</div></div>
-    `) + (D.me && D.me.owner ? grp('オプション', 'set', optBox()) : '') + grp('仕入先・卸先', 'book', '<p class="k" style="margin:0 0 8px">電話番号・担当者・振込先の一覧は、メニューの「仕入先・卸先」にあります</p><button class="btn ghost" type="button" id="set-ct">仕入先・卸先の一覧を開く</button>') + grp('店舗情報', 'ws', `<p class="k" style="margin:0 0 8px">卸の請求書と、ラベルの製造者欄に記載されます</p>
+    `) + (D.me && D.me.owner && optInUse() ? grp('オプション', 'set', optBox()) : '') + grp('仕入先・卸先', 'book', '<p class="k" style="margin:0 0 8px">電話番号・担当者・振込先の一覧は、メニューの「仕入先・卸先」にあります</p><button class="btn ghost" type="button" id="set-ct">仕入先・卸先の一覧を開く</button>') + grp('店舗情報', 'ws', `<p class="k" style="margin:0 0 8px">卸の請求書と、ラベルの製造者欄に記載されます</p>
     <div class="set-row" style="display:block;padding-top:0">
       <div class="fld" style="margin-top:8px">${[['name', '店名'], ['rep', '代表者'], ['addr', '住所'], ['tel', '電話'], ['fax', 'FAX'], ['reg', '登録番号(T〜)'], ['bank', '振込先']].map(([k, l]) => `<span class="k">${l}</span><input data-shop="${k}" value="${esc((D.shopInfo || {})[k] || '')}">`).join('')}</div>
       <div class="ask"><button class="btn" type="button" id="shop-save">店舗情報を保存</button></div></div>`) + grp('データの取り扱い', 'label', `
