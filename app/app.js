@@ -923,7 +923,97 @@ function renderHowto() {
   };
   bindStepImgs(box);
 }
-function renderBook() { renderPays(); renderSort(); renderJournal(); }
+function renderBook() { renderPays(); renderDocBox(); renderSort(); renderJournal(); }
+// ---------- 書類の箱(11/29): 自動で落ちる支払い・カード明細・お役所からの書類 ----------
+const RC_PAY = { card: 'カード', bank: '口座振替', cash: '振込・現金' };
+const CARD_STN = { open: ['レシート待ち', 'sun'], match: ['レシートと一致', 'ok'], recur: ['自動で落ちる支払い', 'ok'], exp: ['経費に計上', 'ok'], private: ['私用', ''], skip: ['計上しない', ''] };
+const dbmd = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '';
+function renderDocBox() {
+  const wrap = $('docbox'); if (!wrap) return;
+  if (noMoney()) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML = recurHtml() + cardHtml() + noticeHtml();
+  bindDocBox(wrap);
+}
+function recurHtml() {
+  const R = D.recur || { items: [] }, its = R.items || [];
+  const st = x => x.old ? '<span class="db-st ng">内容を確認して登録し直してください</span>'
+    : !x.on ? `<span class="db-st">${x.mon}月のみ</span>`
+    : x.state === 'in' ? `<span class="db-st ok">今月 ${yen(x.cur)}</span>${x.changed ? ` <span class="db-st ${x.changed > 0 ? 'ng' : ''}">先月より${x.changed > 0 ? '+' : '−'}${yen(Math.abs(x.changed))}</span>` : ''}`
+    : x.state === 'need' ? '<span class="db-st ng">今月の金額が未入力</span>' : `<span class="db-st">${x.day}日に計上</span>`;
+  const rows = its.map(x => `<div class="db-row"><div class="db-main"><b>${esc(x.item)}</b><div class="k">${x.cycle === 'year' ? `毎年${x.mon}月${x.day}日` : `毎月${x.day}日`}${x.pay ? ' ・ ' + RC_PAY[x.pay] : ''} ・ ${x.var ? '金額は毎月変わる' : yen(x.amount)}${x.match ? ' ・ 請求書の相手: ' + esc(x.match) : ''}</div><div class="db-sum">${st(x)}</div></div>
+    <div class="db-acts">${x.state === 'need' ? `<input inputmode="numeric" placeholder="今月の金額(円)" data-rcamt="${x.i}" style="width:9em" aria-label="${esc(x.item)}の今月の金額"><button class="btn sm" type="button" data-rcin="${x.i}">計上する</button>` : ''}${x.paid === null ? '' : x.paid ? `<button class="btn ghost sm" type="button" data-rcpaid="${x.i}" data-on="0">引き落とし確認済み</button>` : `<button class="btn sm" type="button" data-rcpaid="${x.i}" data-on="1">落ちた</button>`}<button class="btn ghost sm" type="button" data-rcx="${x.i}">外す</button></div></div>`).join('');
+  const opt = (a, v) => a.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('');
+  return `<h1 class="sub">自動で落ちる支払い${its.length ? ` <span class="k">今月の見込み ${yen(R.total || 0)}</span>` : ''}</h1><div class="card">
+    <p class="k" style="margin:0 0 4px">家賃・リース・電気・通信・保険・ソフト代など、毎月(または毎年)自動で引き落とされる支払いの台帳です。金額が同じものは、決めた日を過ぎると帳簿に計上します。金額が毎月変わるものは、検針票や請求書を撮影するか、ここで今月の金額を入力してください。通帳はお預かりしません。口座振替は、通帳で確認したら「落ちた」を押してください。</p>
+    ${rows || '<p class="k" style="margin:8px 0 0">まだ登録がありません。</p>'}
+    <details class="db-d"${its.length ? '' : ' open'}><summary class="k" style="margin-top:12px;color:var(--accent)">＋ 支払いを登録する</summary>
+    <div class="db-form">
+      <label>内容<input id="rc-item" maxlength="40" placeholder="例: 電気代"></label>
+      <label>金額(円)<input id="rc-amt" inputmode="numeric" placeholder="例: 55,000"></label>
+      <label class="chk"><input type="checkbox" id="rc-var"> 金額が毎月変わる</label>
+      <label>頻度<select id="rc-cyc">${opt([['month', '毎月'], ['year', '年に1回']], 'month')}</select></label>
+      <label id="rc-monw" hidden>何月<select id="rc-mon">${opt(Array.from({ length: 12 }, (_, i) => [String(i + 1), (i + 1) + '月']), '')}</select></label>
+      <label>引き落とし日<input id="rc-day" inputmode="numeric" placeholder="1〜28"></label>
+      <label>払い方<select id="rc-pay">${opt([['', '選択しない'], ['bank', '口座振替'], ['card', 'カード'], ['cash', '振込・現金']], '')}</select></label>
+      <label>科目<select id="rc-acct"><option value="">自動で判定</option>${(D.expAccts || []).map(a => `<option>${esc(a)}</option>`).join('')}</select></label>
+      <label class="wide">請求書・明細に書かれる相手の名前(任意)<input id="rc-match" maxlength="40" placeholder="例: 東京電力 (撮った請求書やカード明細と自動で照合します)"></label>
+      <div class="wide"><button class="btn" type="button" id="rc-go">登録する</button></div>
+    </div></details></div>`;
+}
+function cardHtml() {
+  const C = D.cards || { stmts: [] }, ss = C.stmts || [];
+  const one = s => {
+    const n = s.n || {}, cand = s.cands || [];
+    const lines = s.lines.map(l => { const t = CARD_STN[l.st] || [l.st, '']; return `<div class="db-row"><div class="db-main">${esc(dbmd(l.d))} ${esc(l.shop)} <b>${yen(l.amt)}</b><div class="db-sum"><span class="db-st ${t[1]}">${t[0]}</span>${l.memo && (l.st === 'match' || l.st === 'recur') ? `<span class="k">${esc(l.memo)}</span>` : ''}</div></div>
+      <div class="db-acts">${l.st === 'open' ? `<button class="btn sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="exp">経費に計上</button><button class="btn ghost sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="private">私用</button><button class="btn ghost sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="skip">計上しない</button>` : l.st === 'private' || l.st === 'skip' ? `<button class="btn ghost sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="reopen">戻す</button>` : ''}</div></div>`; }).join('');
+    const cands = cand.map(c => { const l = s.lines.find(x => x.shop === c.shop && x.st !== 'recur'); return l ? `<div class="db-row"><div class="db-main">${esc(c.shop)} <span class="k">毎月 ${yen(c.amt)} ほど</span></div><div class="db-acts"><button class="btn ghost sm" type="button" data-cdl="${l.row}" data-sid="${s.id}" data-op="recur">自動で落ちる支払いに登録</button></div></div>` : ''; }).join('');
+    return `<details class="db-d card" style="margin-top:12px"${n.open ? ' open' : ''}><summary><div class="row"><span><b>${esc(s.card)}</b> <span class="k">${+s.month.slice(5)}月分${s.pay ? ' ・ ' + dbmd(s.pay) + '引き落とし' : ''}</span></span><span class="big" style="font-size:18px">${yen(s.total)}</span></div>
+      <div class="db-sum">${n.match ? `<span class="db-st ok">レシートと一致 ${n.match}件</span>` : ''}${n.recur ? `<span class="db-st ok">自動で落ちる支払い ${n.recur}件</span>` : ''}${n.exp ? `<span class="db-st ok">経費に計上 ${n.exp}件</span>` : ''}${n.open ? `<span class="db-st sun">レシート待ち ${n.open}件</span>` : ''}${(n.private || 0) + (n.skip || 0) ? `<span class="db-st">計上しない ${(n.private || 0) + (n.skip || 0)}件</span>` : ''}</div></summary>
+      ${cand.length && cands ? `<p class="k" style="margin:12px 0 0"><b>毎月出ていそうな支払い</b>(前の月の明細にも同じ利用先があります)</p>${cands}` : ''}
+      <div style="margin-top:8px">${lines}</div></details>`;
+  };
+  return `<h1 class="sub">カード明細${C.open ? ` <span class="db-st sun">レシート待ち ${C.open}件</span>` : ''}</h1><div class="card">
+    <p class="k" style="margin:0">カード会社の利用明細を撮影するか、カード会社のサイトから落としたPDF・CSVを取り込むと、撮影済みのレシートと日付・金額で照合します。明細の行はそのままでは経費に計上しないため、レシートと二重になりません。レシートが見つからない支払いだけ、「経費に計上」「私用」を選んでください。引き落としは、支払いの一覧に1件で入ります。</p>
+    <div class="mn-add"><label class="btn ghost">カード明細(PDF・CSV)を取り込む<input type="file" id="cd-doc" accept=".pdf,.csv,.txt,application/pdf,text/csv,text/plain" hidden></label><button class="btn ghost" type="button" data-empty="cam">明細を撮影する</button></div>
+    <div id="cd-out" class="k" style="margin-top:8px" hidden></div></div>${ss.map(one).join('')}`;
+}
+function noticeHtml() {
+  const NT = (D.notices || []).slice().sort((a, b) => (a.due || '9999') < (b.due || '9999') ? -1 : 1), open = NT.filter(n => !n.done), done = NT.filter(n => n.done);
+  const today = new Date().toLocaleDateString('sv-SE'), soon = new Date(Date.now() + 14 * 864e5).toLocaleDateString('sv-SE');
+  const row = n => `<div class="db-row"><div class="db-main"><b>${esc(n.what)}</b> <span class="k">${esc(n.from)}</span><div class="db-sum">${n.due ? `<span class="db-st ${!n.done && n.due < today ? 'ng' : !n.done && n.due <= soon ? 'sun' : ''}">期限 ${dbmd(n.due)}${!n.done && n.due < today ? '(過ぎています)' : ''}</span>` : '<span class="db-st">期限の記載なし</span>'}${n.done ? `<span class="db-st ok">対応済み ${dbmd(n.done)}</span>` : ''}</div></div>
+    <div class="db-acts">${n.done ? `<button class="btn ghost sm" type="button" data-ntid="${n.id}" data-op="undo">未対応に戻す</button>` : `<button class="btn sm" type="button" data-ntid="${n.id}" data-op="done">対応済みにする</button>`}<button class="btn ghost sm" type="button" data-ntid="${n.id}" data-op="remove">削除</button></div></div>`;
+  return `<h1 class="sub">お役所からの書類${open.length ? ` <span class="k">未対応 ${open.length}件</span>` : ''}</h1><div class="card">
+    <p class="k" style="margin:0">税務署・市区町村・年金事務所・保健所などからの納付書や通知を撮影すると、期限つきで残します。金額のある納付書は支払いの一覧に入り、期限が近づくと毎月1日・20日にお知らせします。経費になるかどうか(租税公課など)は、税理士さんにご確認ください。</p>
+    ${open.map(row).join('') || '<p class="k" style="margin:8px 0 0">未対応の書類はありません。</p>'}
+    ${done.length ? `<details class="db-d"><summary class="k" style="margin-top:12px;color:var(--accent)">対応済み ${done.length}件</summary>${done.map(row).join('')}</details>` : ''}</div>`;
+}
+function bindDocBox(w) {
+  const its = (D.recur || {}).items || [];
+  if ($('rc-cyc')) $('rc-cyc').onchange = () => { $('rc-monw').hidden = $('rc-cyc').value !== 'year'; };
+  if ($('rc-var')) $('rc-var').onchange = () => { $('rc-amt').placeholder = $('rc-var').checked ? '目安(任意)' : '例: 55,000'; };
+  if ($('rc-go')) $('rc-go').onclick = () => {
+    const item = $('rc-item').value.trim(); if (!item) { $('rc-item').focus(); return; }
+    const isVar = $('rc-var').checked, amount = $('rc-amt').value.trim(); if (!isVar && !amount) { $('rc-amt').focus(); return; }
+    setValueX({ field: 'recur', value: { item, amount, var: isVar, cycle: $('rc-cyc').value, mon: $('rc-mon').value, day: $('rc-day').value.trim() || '1', pay: $('rc-pay').value, acct: $('rc-acct').value, match: $('rc-match').value.trim() } });
+  };
+  w.querySelectorAll('[data-rcin]').forEach(b => b.onclick = () => { const x = its[b.dataset.rcin], inp = w.querySelector(`[data-rcamt="${b.dataset.rcin}"]`); if (!x || !inp.value.trim()) { inp && inp.focus(); return; } setValueX({ field: 'recur', value: { op: 'amount', item: x.item, amount: inp.value.trim() } }); });
+  w.querySelectorAll('[data-rcpaid]').forEach(b => b.onclick = () => { const x = its[b.dataset.rcpaid]; if (x) setValueX({ field: 'recur', value: { op: 'paid', item: x.item, on: b.dataset.on === '1' } }); });
+  w.querySelectorAll('[data-rcx]').forEach(b => b.onclick = () => { const x = its[b.dataset.rcx]; if (x && confirm(x.item + 'を台帳から外しますか?(帳簿に計上済みの月の分は残ります)')) setValueX({ field: 'recur', value: { op: 'remove', item: x.item } }); });
+  w.querySelectorAll('[data-cdl]').forEach(b => b.onclick = () => setValueX({ field: 'cardline', value: { id: b.dataset.sid, row: +b.dataset.cdl, op: b.dataset.op } }));
+  w.querySelectorAll('[data-ntid]').forEach(b => b.onclick = () => { if (b.dataset.op === 'remove' && !confirm('この書類の記録を削除しますか?')) return; setValueX({ field: 'notice', value: { id: b.dataset.ntid, op: b.dataset.op } }); });
+  if ($('cd-doc')) $('cd-doc').onchange = async () => {
+    const f = $('cd-doc').files[0]; $('cd-doc').value = ''; if (!f) return;
+    const out = $('cd-out'); out.hidden = false; out.textContent = '読み取っています…(20〜60秒)';
+    if (f.size > 8 * 1024 * 1024) { out.textContent = '8MBを超えるファイルは送信できません'; return; }
+    let value;
+    if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) value = { file: { data: await new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ng; r.readAsDataURL(f); }), type: 'application/pdf' } };
+    else { let text = await f.text(); if (/[�]/.test(text) || !/[ぁ-んァ-ン一-龥]/.test(text)) { try { const t2 = new TextDecoder('shift_jis').decode(await f.arrayBuffer()); if (/[ぁ-んァ-ン一-龥]/.test(t2)) text = t2; } catch (e) {} } value = { text }; }
+    const r = await api({ kind: 'app_set', field: 'carddoc', value }).catch(() => ({ ok: false, error: '通信できませんでした' }));
+    if (!r.ok) { out.textContent = r.error || '読み取れませんでした'; return; }
+    D = r.data; renderAll(); chat((r.msgs || [r.msg]).join('\n'));
+  };
+}
+
 const PILL = { '未払い': 'warn', '済': '', '現金済': '', '請求待ち': 'gray' };
 function renderSort() {
   const all = D.pays || [], ms = [...new Set(all.map(p => p.month))].sort().reverse();
@@ -3373,10 +3463,7 @@ function expForm() {
     ${cf.map((x, i) => `<div class="row" style="padding:4px 0"><span>${esc(x.name)} ${x.rate}%</span><button class="btn ghost sm" type="button" data-cfx="${i}">外す</button></div>`).join('')}
     <div class="mn-add"><input id="cf-name" placeholder="販路の名前(例: 道の駅)" maxlength="20" style="flex:1 1 140px;min-width:0"><input id="cf-rate" inputmode="decimal" placeholder="手数料(%)" style="width:110px"><button class="btn" type="button" id="cf-go">登録</button></div></details>
   <details style="margin-top:12px"><summary class="k" style="cursor:pointer">レシートのない経費を入力(家賃・電気代など)</summary><div class="mn-add"><input id="ex-date" type="date" value="${new Date().toLocaleDateString('sv-SE')}" aria-label="日付"><input id="ex-item" placeholder="内容(例: 電気代)" maxlength="40"><input id="ex-amt" inputmode="numeric" placeholder="金額(円)"><select id="ex-acct" aria-label="科目"><option value="">科目は自動で判定</option>${(D.expAccts || []).map(a => `<option>${esc(a)}</option>`).join('')}</select>${SH('privatepay') ? '' : `<select id="ex-pay" aria-label="支払額"><option value="shop">店の資金で支払った</option><option value="owner">店主が立て替えた</option><option value="private">店の資金で私用の物を購入した</option></select>`}<button class="btn" type="button" id="ex-go">記録する</button></div><p class="k" style="margin:8px 0 0">${VIA}「経費 電気代 8000」と入力しても記録できます。${SH('privatepay') ? '' : '私用の物は経費にせず「事業主貸」として分けます。'}</p></details>
-  ${SH('fixedexp') ? '' : `<details style="margin-top:12px"><summary class="k" style="cursor:pointer">毎月決まって出ていくお金${(D.fixedExps || []).length ? ': ' + D.fixedExps.map(x => esc(x.item)).join('・') : '(家賃・リース・ソフト代など)'}</summary>
-    <p class="k" style="margin:8px 0">一度登録すると、毎月その日を過ぎた時点で帳簿に自動で記録されます。金額が変わった場合は、同じ名前で登録し直してください。</p>
-    ${(D.fixedExps || []).map((x, i) => `<div class="row" style="padding:4px 0"><span>${esc(x.item)} ${yen(x.amount)} ・ 毎月${x.day}日${x.acct ? ' ・ ' + esc(x.acct) : ''}</span><button class="btn ghost sm" type="button" data-fxx="${i}">外す</button></div>`).join('')}
-    <div class="mn-add"><input id="fx-item" placeholder="内容(例: 家賃)" maxlength="40"><input id="fx-amt" inputmode="numeric" placeholder="金額(円)"><input id="fx-day" inputmode="numeric" placeholder="日(1〜28)" style="width:100px"><select id="fx-acct" aria-label="科目"><option value="">科目は自動で判定</option>${(D.expAccts || []).map(a => `<option>${esc(a)}</option>`).join('')}</select><button class="btn" type="button" id="fx-go">登録</button></div></details>`}
+  <p class="k" style="margin:12px 0 0">家賃・リース・電気代など、自動で引き落とされる支払いは、帳簿の「自動で落ちる支払い」で登録できます。</p>
   <details style="margin-top:12px"><summary class="k" style="cursor:pointer">経費の科目を追加${(D.expExtra || []).length ? ': ' + D.expExtra.map(esc).join('・') : ''}</summary>
     <p class="k" style="margin:8px 0">標準の科目のほかに、店舗で使用する科目を追加できます(例: 荷造運賃、支払手数料)。</p>
     ${(D.expExtra || []).map((x, i) => `<div class="row" style="padding:4px 0"><span>${esc(x)}</span><button class="btn ghost sm" type="button" data-eax="${i}">外す</button></div>`).join('')}

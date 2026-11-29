@@ -864,6 +864,21 @@ section.locked>:not(.ph):not(.lockcard):not(h1){display:none!important}
 .mn-out .rw{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line-2);font-size:14px}
 .mn-out .rw:first-child{border-top:0}
 .mn-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2)}
+.db-row{display:flex;gap:8px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line-2)}
+.db-row:first-of-type{border-top:0}
+.db-main{flex:1 1 220px;min-width:0}
+.db-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.db-st{display:inline-block;font-size:12px;line-height:1.6;padding:0 8px;border-radius:999px;background:var(--line-2);color:var(--ink-2);white-space:nowrap}
+.db-st.ok{background:var(--ok-soft);color:var(--ok)}
+.db-st.ng{background:var(--warn-soft);color:var(--warn)}
+.db-st.sun{background:var(--sun-soft);color:var(--sun-ink)}
+.db-sum{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 0}
+.db-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2)}
+.db-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2);min-width:0}
+.db-form .wide{grid-column:1/-1}
+.db-form .chk{flex-direction:row;align-items:center;gap:6px}
+details.db-d>summary{cursor:pointer;list-style:none}
+details.db-d>summary::-webkit-details-marker{display:none}
 .mn-add input,.mn-add select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .mn-add #ex-item{flex:1 1 140px;min-width:0}
 .mn-add #ex-amt{width:120px}
@@ -1178,9 +1193,10 @@ body.pdet-on{overflow:hidden}
     <p class="foot" id="mat-sum"></p>
   </section>
   <section id="t-book" hidden>
-    <div class="ph"><div><h1>帳簿</h1><p class="lead">請求書を撮影すると、仕入先別・月別に整理し、勘定科目の候補を付けます。PDFや受発注システムのCSVもまとめて取り込めます。<br><b>使い道:</b> 月末の支払いの確認と、税理士さんに渡す資料づくりのためのものです。支払いが済んだら「支払済にする」を押すだけで、未払いの一覧から消えます。</p></div><div class="acts"><label class="btn ghost">PDF・CSVを取り込む<input type="file" id="book-doc" accept=".pdf,.csv,.txt,.tsv,application/pdf,text/csv,text/plain" multiple hidden></label><button class="btn ghost" type="button" id="book-copy-top">この月をコピー</button></div></div>
+    <div class="ph"><div><h1>帳簿</h1><p class="lead">請求書・レシート・カード明細・お役所からの書類を撮影すると、種類ごとに整理し、支払いの期限をお知らせします。PDFや受発注システムのCSVもまとめて取り込めます。<br><b>使い道:</b> 月末の支払いの確認と、税理士さんに渡す資料づくりのためのものです。支払いが済んだら「支払済にする」を押すだけで、未払いの一覧から消えます。</p></div><div class="acts"><label class="btn ghost">PDF・CSVを取り込む<input type="file" id="book-doc" accept=".pdf,.csv,.txt,.tsv,application/pdf,text/csv,text/plain" multiple hidden></label><button class="btn ghost" type="button" id="book-copy-top">この月をコピー</button></div></div>
     <div id="book-doc-out" hidden></div>
     <div class="stack" id="pays"></div>
+    <div id="docbox"></div>
     <h1 class="sub">請求書の仕分け</h1>
     <div class="chips" id="sort-chips"></div>
     <div class="card" id="sort-box"></div>
@@ -1298,6 +1314,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=217"></script>
+<script src="app.js?v=218"></script>
 </body>
 </html>
