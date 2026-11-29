@@ -3295,7 +3295,7 @@ function renderHygPlan(own) {
   const nOk = H.items.filter(x => x.c).length;
   box.innerHTML = `<p class="k" style="margin:0 0 10px">保健所の確認では「計画」と「記録」の両方が求められます。業種の手引書に沿ったひな形の文が入っています。店舗の運用に合わせて段落ごとに直し、印刷して保管してください。</p>
     <div class="hd-meta">
-      <label>手引書${own ? `<select id="hd-tpl">${H.tpls.map(t => `<option value="${t.key}"${t.key === H.tpl ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>` : `<b>${esc(H.name)}</b>`}</label>
+      <label>手引書(業種で自動)<b>${esc(H.name)}</b><span class="k" style="font-size:12px">設定の「業種」を変えると、ひな形も切りかわります</span></label>
       <label>食品衛生責任者${own ? `<span class="hd-in"><input id="hd-resp" value="${esc(H.resp)}" maxlength="30" placeholder="氏名"><button class="btn ghost sm" type="button" id="hd-resp-go">決定</button></span>` : `<b>${esc(H.resp || '未記入')}</b>`}</label>
       <label>作成日${own ? `<input type="date" id="hd-made" value="${esc(H.made)}">` : `<b>${esc(H.made || '—')}</b>`}</label>
       <label>改正日${own ? `<input type="date" id="hd-rev" value="${esc(H.rev)}">` : `<b>${esc(H.rev || '—')}</b>`}</label>
@@ -3319,7 +3319,6 @@ function renderHygPlan(own) {
     <p class="k" style="margin:0">毎日の点検は、上の「点検表」で記録します。半月ごとの表を印刷できます。</p>
     <div class="ask" style="margin-top:14px"><button class="btn" type="button" id="hd-print">衛生管理計画を印刷・PDF</button></div>`;
   const save = v => setValueX({ field: 'hygdoc', value: v });
-  if ($('hd-tpl')) $('hd-tpl').onchange = e => { if (confirm('手引書を切りかえると、直した段落はひな形の文に戻ります。切りかえますか?')) save({ tpl: e.target.value }); else e.target.value = H.tpl; };
   if ($('hd-resp-go')) $('hd-resp-go').onclick = () => save({ resp: $('hd-resp').value.trim() });
   if ($('hd-made')) $('hd-made').onchange = e => save({ made: e.target.value });
   if ($('hd-rev')) $('hd-rev').onchange = e => save({ rev: e.target.value });
