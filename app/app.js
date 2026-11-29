@@ -923,7 +923,119 @@ function renderHowto() {
   };
   bindStepImgs(box);
 }
-function renderBook() { renderPays(); renderDocBox(); renderSort(); renderJournal(); }
+function renderBook() { renderPays(); if (noMoney()) { NP = null; if ($('nippo')) $('nippo').innerHTML = ''; } else if (NP) renderNippo(); else npLoad(); renderDocBox(); renderSort(); renderJournal(); }
+// ---------- 日報(現金出納帳) 11/29: 祝古屋の手書きの様式を見本に。候補を押すだけで埋まる ----------
+let NP = null, npDate = '', npBusy = false, npEditStart = false;
+const npToday = () => new Date().toLocaleDateString('sv-SE');
+const npWd = d => '日月火水木金土'[new Date(d + 'T00:00:00').getDay()];
+const npJd = d => `${+d.slice(5, 7)}月${+d.slice(8, 10)}日(${npWd(d)})`;
+async function npLoad(date, quiet) {
+  if (noMoney()) { const b = $('nippo'); if (b) b.innerHTML = ''; return; }
+  npDate = date || npDate || npToday();
+  if (!quiet && $('nippo') && !NP) $('nippo').innerHTML = '<h1 class="sub">日報(現金出納帳)</h1><div class="card"><p class="k" style="margin:0">読み込んでいます…</p></div>';
+  const r = await api({ kind: 'app_nippo', date: npDate }).catch(() => ({ ok: false }));
+  if (!r.ok) { if ($('nippo')) $('nippo').innerHTML = ''; return; }
+  NP = r; renderNippo();
+}
+async function npAct(body) {
+  if (npBusy) return; npBusy = true;
+  try {
+    const r = await api(Object.assign({ kind: 'app_nippo', date: npDate }, body)).catch(() => ({ ok: false, error: '通信できませんでした' }));
+    if (!r.ok) { toast(r.error || '記録できませんでした', 'ng'); return; }
+    if (r.msg) toast(r.msg, 'ok');
+    await npLoad(npDate, true);
+  } finally { npBusy = false; }
+}
+function renderNippo() {
+  const box = $('nippo'); if (!box || !NP) return;
+  const v = NP.day, A = NP.accts || { in: [], out: [] };
+  const rowsOf = k => v.rows.filter(x => x.kind === k);
+  const del = x => `<button class="btn ghost sm np-x" type="button" data-npdel="${x.row}" aria-label="この行を消す">消す</button>`;
+  const tr = (x, cols) => `<tr>${cols.map(c => `<td${c[1] ? ` class="${c[1]}"` : ''}>${c[0]}</td>`).join('')}<td class="np-a">${del(x)}</td></tr>`;
+  const opts = a => a.map(x => `<option>${esc(x)}</option>`).join('');
+  const sec = (k, head, rows, add, sumLbl, sum) => `<tr class="np-h"><th rowspan="${(rows.length || 1) + 3}" class="np-k">${k}</th>${head}</tr>${rows.join('') || `<tr><td colspan="4" class="k">まだありません</td></tr>`}<tr class="np-add">${add}</tr><tr class="np-sum"><td colspan="2"></td><td class="n">${sumLbl} <b>${yen(sum)}</b></td><td></td></tr>`;
+  const inRows = rowsOf('入金').map(x => tr(x, [[esc(x.acct)], [esc(x.text)], [yen(x.amt), 'n']]));
+  const outRows = rowsOf('出金').map(x => tr(x, [[esc(x.acct)], [esc(x.text)], [yen(x.amt), 'n']]));
+  const trRows = rowsOf('振込').map(x => tr(x, [[esc(x.acct)], [esc(x.text)], [yen(x.amt) + (x.fee ? `<br><span class="k">手数料 ${yen(x.fee)}</span>` : ''), 'n']]));
+  const cands = v.cands.map(c => `<div class="db-row"><div class="db-main"><span class="db-st ${c.kind === '入金' ? 'ok' : c.kind === '振込' ? 'sun' : ''}">${c.kind}</span> <b>${esc(c.text)}</b> <span class="k">${esc(c.acct)}</span>${c.note ? `<div class="k">${esc(c.note)}</div>` : ''}</div>
+    <div class="db-acts"><input inputmode="numeric" value="${c.amt}" data-npamt="${esc(c.key)}" style="width:7.5em" aria-label="金額">${c.kind === '振込' ? `<input inputmode="numeric" placeholder="手数料" data-npfee="${esc(c.key)}" style="width:6em" aria-label="手数料">` : ''}<button class="btn sm" type="button" data-nptake="${esc(c.key)}">入れる</button><button class="btn ghost sm" type="button" data-npskip="${esc(c.key)}">入れない</button></div></div>`).join('');
+  const mo = (NP.month || []);
+  box.innerHTML = `<h1 class="sub">日報(現金出納帳)</h1>
+  <div class="card np">
+    <div class="np-top"><button class="btn ghost sm" type="button" id="np-prev" aria-label="前の日">◀</button><input type="date" id="np-date" value="${v.date}" aria-label="日付"><button class="btn ghost sm" type="button" id="np-next" aria-label="次の日">▶</button><b class="np-day">${npJd(v.date)}</b>${v.date !== npToday() ? '<button class="btn ghost sm" type="button" id="np-today">今日</button>' : ''}</div>
+    <p class="k" style="margin:8px 0 0">お店の現金の出入りだけを記録します(カード払いや口座の入出金は書きません)。店頭の売上・現金で払ったレシート・支払済にした請求書は、下の候補から押すだけで入ります。</p>
+    ${v.start && !npEditStart ? '' : `<div class="np-start"><b>最初に、前日繰越(この日の朝にお店にある現金)を入力してください。</b><div class="mn-add" style="border:0;padding-top:4px"><input id="np-st" inputmode="numeric" placeholder="例: 30,000"><button class="btn" type="button" id="np-st-go">決定</button></div><span class="k">以後の日は、前の日の本日残金から自動で繰り越します。</span></div>`}
+    ${v.cands.length ? `<div class="np-cand"><div class="row"><b>候補 ${v.cands.length}件</b><button class="btn sm" type="button" id="np-all">まとめて入れる</button></div>${cands}</div>` : ''}
+    <div class="np-bal"><span>前日繰越</span><b>${v.carry == null ? '—' : yen(v.carry)}</b>${v.start && v.date === v.start.date ? '<button class="btn ghost sm" type="button" id="np-st-edit">直す</button>' : ''}</div>
+    <div class="np-wrap"><table class="np-t">
+      ${sec('入金', '<th>科目</th><th>摘要</th><th class="n">金額</th><th></th>', inRows, `<td><select id="np-in-acct" aria-label="科目">${opts(A.in)}</select></td><td><input id="np-in-text" maxlength="60" placeholder="摘要"></td><td><input id="np-in-amt" inputmode="numeric" placeholder="金額"></td><td><button class="btn sm" type="button" data-npadd="入金">追加</button></td>`, '入金合計', v.inSum)}
+      ${sec('出金', '<th>科目</th><th>支払先/内容</th><th class="n">金額</th><th></th>', outRows, `<td><select id="np-out-acct" aria-label="科目">${opts(A.out)}</select></td><td><input id="np-out-text" maxlength="60" placeholder="支払先/内容"></td><td><input id="np-out-amt" inputmode="numeric" placeholder="金額"></td><td><button class="btn sm" type="button" data-npadd="出金">追加</button></td>`, '出金合計', v.outSum)}
+      ${sec('振込', '<th>銀行名</th><th>振込先/内容</th><th class="n">金額</th><th></th>', trRows, `<td><input id="np-tr-acct" maxlength="20" placeholder="銀行名"></td><td><input id="np-tr-text" maxlength="60" placeholder="振込先/内容"></td><td><input id="np-tr-amt" inputmode="numeric" placeholder="金額"><input id="np-tr-fee" inputmode="numeric" placeholder="手数料" style="margin-top:4px"></td><td><button class="btn sm" type="button" data-npadd="振込">追加</button></td>`, '振込合計', v.trSum + v.feeSum)}
+    </table></div>
+    <div class="np-bal np-rest"><span>本日残金</span><b>${v.rest == null ? '—' : yen(v.rest)}</b><span class="k">= 前日繰越 + 入金 − 出金 − 振込(手数料を含む)</span></div>
+    <div class="np-count"><span>数えた現金</span><input id="np-cnt" inputmode="numeric" value="${v.counted == null ? '' : v.counted}" placeholder="閉店後に数えた額(任意)" style="width:12em"><button class="btn ghost sm" type="button" id="np-cnt-go">記録</button>${v.diff != null ? `<span class="db-st ${v.diff ? 'ng' : 'ok'}">${v.diff ? `帳面との差 ${v.diff > 0 ? '+' : '−'}${yen(Math.abs(v.diff))}` : '帳面と一致'}</span>` : ''}</div>
+    <details class="db-d"><summary class="k" style="margin-top:12px;color:var(--accent)">${+v.date.slice(5, 7)}月の日報の一覧・印刷・CSV</summary>
+      <div class="mn-add" style="border:0"><button class="btn" type="button" id="np-print">${+v.date.slice(5, 7)}月分を印刷・PDFにする</button><button class="btn ghost" type="button" id="np-csv">CSVで書き出す</button></div>
+      <div class="np-wrap"><table class="np-m"><tr><th>日付</th><th class="n">入金</th><th class="n">出金</th><th class="n">振込</th><th class="n">本日残金</th><th></th></tr>${mo.map(d => `<tr><td><a href="#" data-npgo="${d.date}">${npJd(d.date)}</a></td><td class="n">${d.inSum ? yen(d.inSum) : ''}</td><td class="n">${d.outSum ? yen(d.outSum) : ''}</td><td class="n">${d.trSum ? yen(d.trSum) : ''}</td><td class="n">${d.rest == null ? '' : yen(d.rest)}</td><td>${!d.n ? '<span class="db-st ng">未記入</span>' : d.cands ? `<span class="db-st sun">候補 ${d.cands}</span>` : ''}${d.diff ? ' <span class="db-st ng">差あり</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="k">この月の記録はまだありません</td></tr>'}</table></div>
+    </details>
+  </div>`;
+  const go = d => { if (d) npLoad(d, true); };
+  const shift = k => { const t = new Date(v.date + 'T00:00:00'); t.setDate(t.getDate() + k); return t.toLocaleDateString('sv-SE'); };
+  $('np-prev').onclick = () => go(shift(-1)); $('np-next').onclick = () => go(shift(1)); $('np-date').onchange = e => go(e.target.value);
+  if ($('np-today')) $('np-today').onclick = () => go(npToday());
+  if ($('np-st-go')) $('np-st-go').onclick = () => { const c = $('np-st').value.trim(); if (!c) { $('np-st').focus(); return; } npEditStart = false; npAct({ op: 'start', cash: c }); };
+  if ($('np-st-edit')) $('np-st-edit').onclick = () => { npEditStart = true; renderNippo(); if ($('np-st')) { $('np-st').value = v.carry || ''; $('np-st').focus(); } };
+  if ($('np-all')) $('np-all').onclick = () => npAct({ op: 'takeall' });
+  box.querySelectorAll('[data-nptake]').forEach(b => b.onclick = () => { const k = b.dataset.nptake, a = box.querySelector(`[data-npamt="${CSS.escape(k)}"]`), f = box.querySelector(`[data-npfee="${CSS.escape(k)}"]`); npAct({ op: 'take', key: k, amt: a ? a.value.trim() : '', fee: f ? f.value.trim() : '' }); });
+  box.querySelectorAll('[data-npskip]').forEach(b => b.onclick = () => npAct({ op: 'skip', key: b.dataset.npskip }));
+  box.querySelectorAll('[data-npdel]').forEach(b => b.onclick = () => { if (confirm('この行を消しますか?(候補から入れた行は、候補に戻ります)')) npAct({ op: 'del', row: +b.dataset.npdel }); });
+  box.querySelectorAll('[data-npgo]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.npgo); });
+  box.querySelectorAll('[data-npadd]').forEach(b => b.onclick = () => {
+    const k = b.dataset.npadd, p = k === '入金' ? 'np-in' : k === '出金' ? 'np-out' : 'np-tr', amt = $(p + '-amt').value.trim();
+    if (!amt) { $(p + '-amt').focus(); return; }
+    npAct({ op: 'add', nkind: k, acct: $(p + '-acct').value.trim(), text: $(p + '-text').value.trim(), amt, fee: k === '振込' ? $('np-tr-fee').value.trim() : '' });
+  });
+  $('np-cnt-go').onclick = () => { const c = $('np-cnt').value.trim(); if (!c) { $('np-cnt').focus(); return; } npAct({ op: 'count', amt: c }); };
+  $('np-csv').onclick = async () => {
+    const r = await api({ kind: 'app_nippo', month: v.date.slice(0, 7), export: true }); if (!r.ok) { toast(r.error || '書き出せませんでした', 'ng'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.csv], { type: 'text/csv' })); a.download = `${r.shop || '店舗'}_${r.month}_日報.csv`; document.body.appendChild(a); a.click(); a.remove();
+  };
+  $('np-print').onclick = async () => {
+    const r = await api({ kind: 'app_nippo', month: v.date.slice(0, 7), export: true }); if (!r.ok) { toast(r.error || '印刷できませんでした', 'ng'); return; }
+    if (!r.days.length) { toast('この月の記録はまだありません', 'ng'); return; }
+    openPrint(npPrintHtml(r), { bare: true });
+  };
+}
+// 印刷: 手書きの日報と同じ並び(入金・出金・振込・本日残金)で、1日1枚
+function npPrintHtml(r) {
+  const y = n => n == null ? '' : Math.round(n).toLocaleString('ja-JP');
+  const pad = (a, n) => a.concat(Array(Math.max(0, n - a.length)).fill(null));
+  const page = v => {
+    const ins = pad(v.rows.filter(x => x.kind === '入金'), 4), outs = pad(v.rows.filter(x => x.kind === '出金'), 12), trs = pad(v.rows.filter(x => x.kind === '振込'), 3);
+    const d = v.date;
+    return `<section class="npp"><div class="npp-h"><b class="npp-t">現金出納帳</b><span>${esc(r.shop || D.shop || '')}</span><span class="npp-d">${d.slice(0, 4)}年 ${+d.slice(5, 7)}月 ${+d.slice(8, 10)}日(${npWd(d)})</span></div>
+      <div class="npp-c">前日繰越(<b>${y(v.carry)}</b> 円)</div>
+      <table class="npp-tb">
+        <tr><th rowspan="${ins.length + 2}" class="npp-k">入<br>金</th><th style="width:24mm">科目</th><th>摘要</th><th style="width:32mm">金額</th></tr>
+        ${ins.map(x => `<tr><td>${x ? esc(x.acct) : ''}</td><td>${x ? esc(x.text) : ''}</td><td class="n">${x ? y(x.amt) : ''}</td></tr>`).join('')}
+        <tr class="npp-s"><td></td><td class="r">入金合計</td><td class="n">${y(v.inSum)}</td></tr>
+        <tr><th rowspan="${outs.length + 2}" class="npp-k">出<br>金</th><th>科目</th><th>支払先/内容</th><th>金額</th></tr>
+        ${outs.map(x => `<tr><td>${x ? esc(x.acct) : ''}</td><td>${x ? esc(x.text) : ''}</td><td class="n">${x ? y(x.amt) : ''}</td></tr>`).join('')}
+        <tr class="npp-s"><td></td><td class="r">出金合計</td><td class="n">${y(v.outSum)}</td></tr>
+        <tr><th rowspan="${trs.length * 2 + 2}" class="npp-k">振<br>込</th><th>銀行名</th><th>銀行/内容</th><th>金額</th></tr>
+        ${trs.map(x => `<tr><td rowspan="2">${x ? esc(x.acct) : ''}</td><td rowspan="2">${x ? esc(x.text) : ''}</td><td class="n">${x ? y(x.amt) : ''}</td></tr><tr><td class="n npp-fee">手数料:${x && x.fee ? y(x.fee) : ''}</td></tr>`).join('')}
+        <tr class="npp-s"><td></td><td class="r">振込合計(手数料を含む)</td><td class="n">${y(v.trSum + v.feeSum)}</td></tr>
+      </table>
+      <div class="npp-r">本日残金(<b>${y(v.rest)}</b> 円)${v.counted != null ? `<span class="npp-cnt">数えた現金 ${y(v.counted)} 円${v.diff ? ` ・ 差 ${v.diff > 0 ? '+' : '−'}${y(Math.abs(v.diff))} 円` : ''}</span>` : ''}</div></section>`;
+  };
+  return `<style>.npp{font-family:"Noto Serif JP","Yu Mincho",serif;color:#000;max-width:180mm;margin:0 auto 10mm;page-break-after:always;break-after:page}.npp:last-of-type{page-break-after:auto;break-after:auto}
+  .npp-h{display:flex;align-items:baseline;gap:6mm;border-bottom:1.5pt solid #000;padding-bottom:2mm;margin-bottom:3mm}.npp-t{font-size:18pt;letter-spacing:.2em}.npp-d{margin-left:auto;font-size:12pt}
+  .npp-c,.npp-r{font-size:12pt;margin:2mm 0}.npp-r{text-align:right;margin-top:3mm}.npp-cnt{display:block;font-size:10pt;color:#333}
+  .npp-tb{width:100%;border-collapse:collapse;border:1.5pt solid #000;font-size:10.5pt}.npp-tb th,.npp-tb td{border:.5pt solid #000;padding:1.2mm 2mm;height:6.4mm}.npp-tb th{font-weight:500;background:#f4f4f4}
+  .npp-k{width:10mm;text-align:center;font-size:12pt;background:#fff!important}.npp-tb td.n{text-align:right;font-variant-numeric:tabular-nums}.npp-tb td.r{text-align:right}.npp-s td{font-weight:700;border-top:1pt solid #000}.npp-fee{font-size:9pt;color:#333}
+  @page{size:A4;margin:12mm}</style>${r.days.map(page).join('')}`;
+}
+
 // ---------- 書類の箱(11/29): 自動で落ちる支払い・カード明細・お役所からの書類 ----------
 const RC_PAY = { card: 'カード', bank: '口座振替', cash: '振込・現金' };
 const CARD_STN = { open: ['レシート待ち', 'sun'], match: ['レシートと一致', 'ok'], recur: ['自動で落ちる支払い', 'ok'], exp: ['経費に計上', 'ok'], private: ['私用', ''], skip: ['計上しない', ''] };
@@ -2968,6 +3080,7 @@ function show(t, quiet, keep) {
   const dir = tabs.indexOf(t) - tabs.indexOf(cur); if (t === 'set' && cur !== 'set') { supPrev = cur; loadSup(); } cur = t;
   if (t === 'ev' && window.__shuttenQ) { const q = window.__shuttenQ; window.__shuttenQ = ''; api({ kind: 'app_shutten', id: q }).then(r => { if (r.ok) evFromNews(r.item); else toast(r.error || 'この募集は掲載を終了しています'); }).catch(() => {}); }
   if (t === 'mat') renderMat();
+  if (t === 'book' && NP && !noMoney()) npLoad(npDate, true);   // 撮った写真が候補に増えているかもしれないので、帳簿を開くたびに読み直す
   if (t === 'label' && labelStale) renderLabel();
   tabs.forEach(x => { const el = $('t-' + x); el.hidden = x !== t; el.classList.remove('inR', 'inL'); });
   if (dir) { const el = $('t-' + t); void el.offsetWidth; el.classList.add(dir > 0 ? 'inR' : 'inL'); }
