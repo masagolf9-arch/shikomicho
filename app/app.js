@@ -3285,36 +3285,104 @@ function fixActs(f) {
   if (/加熱/.test(f.label)) return ['再加熱した', '廃棄した'];
   return ['やり直した', '店主に伝えた', '交換・修理を依頼した'];
 }
-// 衛生管理計画: 一般衛生管理の7つ(いつ・方法・問題があった場合)と、重要管理(商品を3つに分ける)。印刷して保健所に見せる
+// 衛生管理計画(手引書に沿った文書・11/29): 祝古屋の計画を見本に。本文・別紙-1(製品の分類)・別紙-2(手洗い)・別紙-3/4(点検表)
+let hpOpen = -1;
 function renderHygPlan(own) {
-  const box = $('hyg-plan'), P = D.hyg && D.hyg.plan; if (!box) return;
-  if (!P) { box.innerHTML = '<p class="k" style="margin:0">読み込めませんでした</p>'; return; }
-  const goods = D.products.filter(p => p.kind !== 'part');
-  box.innerHTML = `<p class="k" style="margin:0 0 8px">保健所の確認では「計画」と「記録」の両方が求められます。下の計画には、標準の文例が入っています。店舗の運用に合わせて編集し、印刷して記録表と一緒に保管してください。${P.made ? `(最終更新日 ${esc(P.made)})` : ''}</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><span class="k">衛生の責任者</span>${own ? `<input id="hp-resp" value="${esc(P.resp)}" placeholder="例: 山田" maxlength="30" style="width:10em"><button class="btn ghost sm" type="button" id="hp-resp-go">決定</button>` : `<b>${esc(P.resp || '未記入')}</b>`}</div>
-    <h2 class="ch" style="margin-top:14px">一般衛生管理</h2>
-    <div class="scroll"><table class="hp-tbl"><thead><tr><th>項目</th><th>いつ</th><th>方法</th><th>問題があった場合</th>${own ? '<th></th>' : ''}</tr></thead><tbody>
-    ${P.gen.map((g, i) => `<tr><td>${esc(g.name)}</td><td data-l="いつ">${esc(g.when)}</td><td data-l="方法">${esc(g.how)}</td><td data-l="問題があった場合">${esc(g.ng)}</td>${own ? `<td><button class="btn ghost sm" type="button" data-hpe="${i}">編集</button></td>` : ''}</tr>
-      ${own ? `<tr id="hp-ed-${i}" hidden><td colspan="5"><div class="fld"><span class="k">いつ</span><input id="hp-w-${i}" value="${esc(g.when)}" maxlength="40"><span class="k">方法</span><input id="hp-h-${i}" value="${esc(g.how)}" maxlength="120"><span class="k">問題があった場合</span><input id="hp-n-${i}" value="${esc(g.ng)}" maxlength="120"></div><div class="ask"><button class="btn sm" type="button" data-hps="${i}">保存</button></div></td></tr>` : ''}`).join('')}
-    </tbody></table></div>
-    <div id="hp-pick" hidden style="margin-top:10px"></div>
-    <div class="ask" style="margin-top:12px"><button class="btn" type="button" id="hp-print">衛生管理計画を印刷・PDF</button></div>`;
-  if ($('hp-resp-go')) $('hp-resp-go').onclick = () => setValueX({ field: 'hygplan', value: { resp: $('hp-resp').value.trim() } });
-  box.querySelectorAll('[data-hpe]').forEach(b => b.onclick = () => { const e = $('hp-ed-' + b.dataset.hpe); e.hidden = !e.hidden; b.textContent = e.hidden ? '編集' : '閉じる'; });
-  box.querySelectorAll('[data-hps]').forEach(b => b.onclick = () => { const i = b.dataset.hps; setValueX({ field: 'hygplan', value: { gen: P.gen[i].key, when: $('hp-w-' + i).value, how: $('hp-h-' + i).value, ng: $('hp-n-' + i).value } }); });
+  const box = $('hyg-plan'), H = D.hyg && D.hyg.doc; if (!box) return;
+  if (!H) { box.innerHTML = '<p class="k" style="margin:0">読み込めませんでした</p>'; return; }
   const canG = own || perm('recipe');
-  box.querySelectorAll('[data-hgp]').forEach(b => b.onclick = () => {
-    if (!canG) { toast('商品の分類は、店主またはレシピの編集権限がある方が設定します'); return; }
-    const n = b.dataset.hgp, pk = $('hp-pick');
-    pk.hidden = false; pk.innerHTML = `<b>${esc(n)}</b> を<div class="seg" style="flex-wrap:wrap;margin-top:6px">${P.groups.map(g => `<button type="button" data-v="${g.key}" aria-pressed="${b.dataset.g === g.key}">第${g.key} ${esc(g.name)}</button>`).join('')}<button type="button" data-v="">分けない</button></div>`;
-    pk.querySelectorAll('button').forEach(x => x.onclick = () => setValueX({ field: 'hgrp', product: n, value: x.dataset.v }));
-    pk.scrollIntoView({ block: 'nearest' });
-  });
-  $('hp-print').onclick = () => openPrint(`<h2>衛生管理計画</h2><p>${esc(D.shop)} ・ 作成 ${esc(P.made || new Date().toLocaleDateString('sv-SE'))} ・ 責任者 ${esc(P.resp || '　　　　　')}</p>
-    <h3>一般衛生管理</h3><table><thead><tr><th>項目</th><th>いつ</th><th>方法</th><th>問題があった場合</th></tr></thead><tbody>${P.gen.map(g => `<tr><td>${esc(g.name)}</td><td>${esc(g.when)}</td><td>${esc(g.how)}</td><td>${esc(g.ng)}</td></tr>`).join('')}</tbody></table>
-    <h3>重要管理</h3><table><thead><tr><th>分け方</th><th>商品</th><th>確認方法</th></tr></thead><tbody>${P.groups.map(g => `<tr><td>第${g.key}グループ<br>${esc(g.name)}</td><td>${g.items.map(esc).join('、') || '—'}</td><td>${esc(g.how)}</td></tr>`).join('')}</tbody></table>
-    <p style="font-size:12px">記録は「衛生管理記録」(月次の記録表)に残します。計画は、製造方法や商品が変わった際に見直します。</p>`);
+  const cls = H.classes, packs = H.packs || [];
+  const nOk = H.items.filter(x => x.c).length;
+  box.innerHTML = `<p class="k" style="margin:0 0 10px">保健所の確認では「計画」と「記録」の両方が求められます。業種の手引書に沿ったひな形の文が入っています。店舗の運用に合わせて段落ごとに直し、印刷して保管してください。</p>
+    <div class="hd-meta">
+      <label>手引書${own ? `<select id="hd-tpl">${H.tpls.map(t => `<option value="${t.key}"${t.key === H.tpl ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>` : `<b>${esc(H.name)}</b>`}</label>
+      <label>食品衛生責任者${own ? `<span class="hd-in"><input id="hd-resp" value="${esc(H.resp)}" maxlength="30" placeholder="氏名"><button class="btn ghost sm" type="button" id="hd-resp-go">決定</button></span>` : `<b>${esc(H.resp || '未記入')}</b>`}</label>
+      <label>作成日${own ? `<input type="date" id="hd-made" value="${esc(H.made)}">` : `<b>${esc(H.made || '—')}</b>`}</label>
+      <label>改正日${own ? `<input type="date" id="hd-rev" value="${esc(H.rev)}">` : `<b>${esc(H.rev || '—')}</b>`}</label>
+    </div>
+    <div class="hd-doc">
+      <h3 class="hd-title">${esc(H.title)}</h3>
+      <p class="hd-p">${esc(H.intro)}</p>
+      ${H.chapters.map((c, i) => `<details class="hd-ch"${hpOpen === i ? ' open' : ''} data-hdch="${i}"><summary>${esc(c.h)} <span class="k">${c.paras.length}段落${c.paras.some(p => p.edited) ? '・お店の文あり' : ''}</span></summary>
+        ${c.paras.map(p => `<div class="hd-para${p.edited ? ' ed' : ''}"><p>${esc(p.text)}</p>${own ? `<button class="btn ghost sm" type="button" data-hde="${p.key}">直す</button>` : ''}
+          ${own ? `<div class="hd-edit" id="hde-${p.key.replace('.', '-')}" hidden><textarea rows="4" maxlength="600">${esc(p.text)}</textarea><div class="ask"><button class="btn sm" type="button" data-hds="${p.key}">保存</button>${p.edited ? `<button class="btn ghost sm" type="button" data-hdr="${p.key}">ひな形の文に戻す</button>` : ''}</div></div>` : ''}</div>`).join('')}
+      </details>`).join('')}
+    </div>
+    <h2 class="ch" style="margin-top:16px">別紙-1 製品の分類 <span class="k">${nOk}/${H.items.length}品 設定済み</span></h2>
+    <p class="k" style="margin:0 0 8px">${H.tpl === 'kashi' ? '手引書の5つの分類と包装の区分を、商品ごとに選んでください。季節の商品には印を付けます。' : '温度管理の方法で、メニューを3つのグループに分けてください。'}</p>
+    <div class="scroll"><table class="hd-pt"><thead><tr><th>商品</th><th>分類</th>${packs.length ? '<th>包装</th><th>季節</th>' : ''}</tr></thead><tbody>
+      ${H.items.map((x, i) => `<tr><td>${esc(x.name)}</td><td><select data-hdc="${i}"${canG ? '' : ' disabled'} aria-label="分類"><option value="">選ぶ</option>${cls.map(c => `<option value="${c[0]}"${x.c === c[0] ? ' selected' : ''}>第${c[0]} ${esc(c[1])}</option>`).join('')}</select></td>${packs.length ? `<td><select data-hdp="${i}"${canG ? '' : ' disabled'} aria-label="包装"><option value="">選ぶ</option>${packs.map(p => `<option${x.p === p ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></td><td><input type="checkbox" data-hdsn="${i}"${x.s ? ' checked' : ''}${canG ? '' : ' disabled'} aria-label="季節の商品"></td>` : ''}</tr>`).join('') || `<tr><td colspan="4" class="k">商品がまだありません</td></tr>`}
+    </tbody></table></div>
+    <h2 class="ch" style="margin-top:16px">別紙-2 衛生的な手洗い</h2>
+    <ol class="hd-hw">${H.handwash.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    <h2 class="ch" style="margin-top:16px">別紙-3・4 点検表</h2>
+    <p class="k" style="margin:0">毎日の点検は、上の「点検表」で記録します。半月ごとの表を印刷できます。</p>
+    <div class="ask" style="margin-top:14px"><button class="btn" type="button" id="hd-print">衛生管理計画を印刷・PDF</button></div>`;
+  const save = v => setValueX({ field: 'hygdoc', value: v });
+  if ($('hd-tpl')) $('hd-tpl').onchange = e => { if (confirm('手引書を切りかえると、直した段落はひな形の文に戻ります。切りかえますか?')) save({ tpl: e.target.value }); else e.target.value = H.tpl; };
+  if ($('hd-resp-go')) $('hd-resp-go').onclick = () => save({ resp: $('hd-resp').value.trim() });
+  if ($('hd-made')) $('hd-made').onchange = e => save({ made: e.target.value });
+  if ($('hd-rev')) $('hd-rev').onchange = e => save({ rev: e.target.value });
+  box.querySelectorAll('[data-hdch]').forEach(d => d.ontoggle = () => { if (d.open) hpOpen = +d.dataset.hdch; else if (hpOpen === +d.dataset.hdch) hpOpen = -1; });
+  box.querySelectorAll('[data-hde]').forEach(b => b.onclick = () => { const e = $('hde-' + b.dataset.hde.replace('.', '-')); e.hidden = !e.hidden; b.textContent = e.hidden ? '直す' : '閉じる'; if (!e.hidden) e.querySelector('textarea').focus(); });
+  box.querySelectorAll('[data-hds]').forEach(b => b.onclick = () => save({ para: b.dataset.hds, text: $('hde-' + b.dataset.hds.replace('.', '-')).querySelector('textarea').value }));
+  box.querySelectorAll('[data-hdr]').forEach(b => b.onclick = () => save({ para: b.dataset.hdr, text: '' }));
+  const prodSave = i => { const x = H.items[i], c = box.querySelector(`[data-hdc="${i}"]`), p = box.querySelector(`[data-hdp="${i}"]`), s = box.querySelector(`[data-hdsn="${i}"]`); save({ prod: x.name, c: c.value, p: p ? p.value : '', s: s ? s.checked : false }); };
+  box.querySelectorAll('[data-hdc],[data-hdp],[data-hdsn]').forEach(el => el.onchange = () => prodSave(+(el.dataset.hdc || el.dataset.hdp || el.dataset.hdsn)));
+  $('hd-print').onclick = () => openPrint(hygDocPrint(H), { bare: true });
 }
+function hygDocPrint(H) {
+  const jd = d => d ? `${d.slice(0, 4)}年${+d.slice(5, 7)}月${+d.slice(8, 10)}日` : '　　年　　月　　日';
+  const cell = (c, p, s) => H.items.filter(x => x.c === c && (!H.packs.length || (x.p || H.packs[H.packs.length - 1]) === p) && !!x.s === s).map(x => esc(x.name)).join('<br>');
+  const t1 = H.packs.length
+    ? `<table class="hdp-t"><tr><th>製法分類区分</th><th>包装区分</th><th>通年製造</th><th>季節製造</th></tr>${H.classes.map(c => H.packs.map((p, j) => `<tr>${j === 0 ? `<td rowspan="${H.packs.length}">${c[0]}. ${esc(c[1])}</td>` : ''}<td>${esc(p)}</td><td>${cell(c[0], p, false)}</td><td>${cell(c[0], p, true)}</td></tr>`).join('')).join('')}</table><p class="hdp-n">無包装品は簡易包装に含める。</p>`
+    : `<table class="hdp-t"><tr><th>グループ</th><th>メニュー</th></tr>${H.classes.map(c => `<tr><td>第${c[0]}グループ ${esc(c[1])}</td><td>${H.items.filter(x => x.c === c[0]).map(x => esc(x.name)).join('、')}</td></tr>`).join('')}</table>`;
+  return `<style>.hdp{font-family:"Noto Serif JP","Yu Mincho",serif;color:#000;max-width:180mm;margin:0 auto;font-size:10.5pt;line-height:1.75}.hdp h1{font-size:15pt;text-align:center;margin:0 0 4mm}.hdp .r{text-align:right;margin:0}.hdp h2{font-size:12pt;margin:6mm 0 2mm;border-bottom:.8pt solid #000}.hdp p{margin:0 0 1.5mm}.hdp .pg{page-break-before:always;break-before:page}
+    .hdp-t{width:100%;border-collapse:collapse;font-size:10pt}.hdp-t th,.hdp-t td{border:.6pt solid #000;padding:1.5mm 2mm;vertical-align:top}.hdp-t th{background:#f2f2f2}.hdp-n{font-size:9pt}.hdp ol{margin:0;padding-left:6mm}@page{size:A4;margin:14mm}</style>
+  <div class="hdp"><h1>${esc(H.title)}</h1><p class="r">${jd(H.made)}作成</p><p class="r">${H.rev ? jd(H.rev) : '　　年　　月　　日'}改正</p><p class="r">${esc(H.place)}名: ${esc(H.shop)}</p>
+    <p>${esc(H.intro)}</p>
+    ${H.chapters.map(c => `<h2>${esc(c.h)}</h2>${c.paras.map(p => `<p>${esc(p.text)}</p>`).join('')}`).join('')}
+    <div class="pg"></div><h2>別紙-1 ${H.packs.length ? '製法分類区分別 菓子製品一覧表' : 'メニューの分類'}</h2>${t1}
+    <h2>別紙-2 衛生的な手洗い</h2><ol>${H.handwash.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    ${H.records.map(r => `<h2>${esc(r.title)}</h2><p>次の項目を毎日確認し、不備がなければ○、そうでなければ×を記入し、対応した内容を記録する(記録表は半月ごとに印刷)。</p><ol>${r.groups.map(g => g.items.map(it => `<li>【${esc(g.name)}】${esc(it)}</li>`).join('')).join('')}</ol>`).join('')}
+  </div>`;
+}
+// 点検表(別紙-3・4): 毎日○×。×のときは対応を書く
+let hcDate = '';
+function renderHygChk() {
+  const box = $('hyg-chk'), H = D.hyg && D.hyg.doc; if (!box || !H) { if (box) box.innerHTML = ''; return; }
+  const today = new Date().toLocaleDateString('sv-SE'); hcDate = hcDate || today;
+  const days = Array.from({ length: 7 }, (_, i) => { const t = new Date(); t.setDate(t.getDate() - i); return t.toLocaleDateString('sv-SE'); });
+  const C = D.hyg.chk || {};
+  box.innerHTML = `<div class="chips" style="margin:0 0 10px">${days.map(d => `<button type="button" class="chip" aria-pressed="${d === hcDate}" data-hcd="${d}">${d === today ? '今日' : `${+d.slice(5, 7)}/${+d.slice(8)}`}${H.records.every(r => C[d + '|' + r.key]) ? ' ✓' : ''}</button>`).join('')}</div>
+    ${H.records.map(r => { const c = C[hcDate + '|' + r.key], ng = new Set(c ? c.ng : []); let n = -1;
+      return `<details class="hc-r"${c ? '' : ' open'}><summary><b>${esc(r.title.replace(/^別紙-\d /, ''))}</b> ${c ? (c.ng.length ? `<span class="db-st ng">×${c.ng.length}</span>` : '<span class="db-st ok">すべて○</span>') + ` <span class="k">${esc(c.who)}</span>` : '<span class="db-st sun">未記録</span>'}</summary>
+        <div class="hc-list" data-hcr="${r.key}">${r.groups.map(g => `<div class="hc-g">${esc(g.name)}</div>${g.items.map(it => { n++; return `<div class="hc-i"><span>${esc(it)}</span><span class="seg"><button type="button" data-hci="${n}" data-v="ok" aria-pressed="${!ng.has(n)}">○</button><button type="button" data-hci="${n}" data-v="ng" aria-pressed="${ng.has(n)}">×</button></span></div>`; }).join('')}`).join('')}
+          <div class="hc-fix" ${ng.size ? '' : 'hidden'}><span class="k">不備が生じた際の対応</span><input maxlength="200" value="${esc(c ? c.fix : '')}" placeholder="例: ケースの扉を閉め、30分後に5℃を確認"></div>
+          <div class="ask"><button class="btn" type="button" data-hcgo="${r.key}">記録する</button></div></div></details>`; }).join('')}
+    <div class="hc-pr"><span class="k">点検表を印刷</span><input type="month" id="hc-mo" value="${hcDate.slice(0, 7)}"><select id="hc-half"><option value="1"${+hcDate.slice(8) <= 15 ? ' selected' : ''}>前半(1〜15日)</option><option value="2"${+hcDate.slice(8) > 15 ? ' selected' : ''}>後半(16日〜)</option></select><button class="btn ghost sm" type="button" id="hc-print">印刷・PDF</button></div>`;
+  box.querySelectorAll('[data-hcd]').forEach(b => b.onclick = () => { hcDate = b.dataset.hcd; renderHygChk(); });
+  box.querySelectorAll('.hc-list').forEach(L => {
+    const upd = () => { L.querySelector('.hc-fix').hidden = !L.querySelector('[data-v="ng"][aria-pressed="true"]'); };
+    L.querySelectorAll('[data-hci]').forEach(b => b.onclick = () => { L.querySelectorAll(`[data-hci="${b.dataset.hci}"]`).forEach(x => x.setAttribute('aria-pressed', String(x === b))); upd(); });
+    L.querySelector('[data-hcgo]').onclick = () => { const ng = [...L.querySelectorAll('[data-v="ng"][aria-pressed="true"]')].map(x => +x.dataset.hci); setValueX({ field: 'hygchk', value: { date: hcDate, sheet: L.dataset.hcr, ng, fix: L.querySelector('.hc-fix input').value.trim() } }); };
+  });
+  $('hc-print').onclick = async () => {
+    const r = await api({ kind: 'app_set', field: 'hygsheet', value: { month: $('hc-mo').value, half: $('hc-half').value } }); if (!r.ok) { toast(r.error || '印刷できませんでした', 'ng'); return; }
+    openPrint(hygChkPrint(r.doc, r.sheet), { bare: true });
+  };
+}
+function hygChkPrint(H, S) {
+  const wd = d => '日月火水木金土'[new Date(d + 'T00:00:00').getDay()];
+  return `<style>.hcp{font-family:"Noto Serif JP","Yu Mincho",serif;color:#000;page-break-after:always;break-after:page}.hcp:last-of-type{page-break-after:auto}.hcp h2{font-size:13pt;margin:0 0 1mm}.hcp .m{display:flex;justify-content:space-between;font-size:10pt;margin-bottom:2mm}.hcp table{width:100%;border-collapse:collapse;font-size:8.5pt}.hcp th,.hcp td{border:.6pt solid #000;padding:.8mm 1mm;text-align:center}.hcp td.l{text-align:left}.hcp .g{writing-mode:vertical-rl;font-size:8pt;width:6mm}.hcp .fx{font-size:8.5pt;margin-top:2mm}.hcp .fx td{text-align:left}.hcp p{font-size:8.5pt;margin:1mm 0}@page{size:A4 landscape;margin:10mm}</style>
+  ${H.records.map(r => { let n = -1; return `<section class="hcp"><h2>${esc(r.title)}</h2><div class="m"><span>${esc(H.shop)}</span><span>記載期間 ${S.month.slice(0, 4)}年${+S.month.slice(5)}月(${S.half === 2 ? '後半' : '前半'})</span><span>責任者 ${esc(H.resp || '　　　　　')}</span></div>
+    <p>各日付の欄には、決められたとおりの衛生管理を行っているか確認し、不備がなかった場合は○、そうでない場合は×を記入し、対応した内容を記録する。</p>
+    <table><tr><th colspan="2">確認事項 \\ 日付</th>${S.days.map(d => `<th>${+d.slice(8)}<br>${wd(d)}</th>`).join('')}</tr>
+    ${r.groups.map(g => g.items.map((it, j) => { n++; const k = n; return `<tr>${j === 0 ? `<td class="g" rowspan="${g.items.length}">${esc(g.name)}</td>` : ''}<td class="l">${esc(it)}</td>${S.days.map(d => { const c = S.checks[d + '|' + r.key]; return `<td>${c ? (c.ng.includes(k) ? '×' : '○') : ''}</td>`; }).join('')}</tr>`; }).join('')).join('')}
+    <tr><td colspan="2" class="l">担当者</td>${S.days.map(d => { const c = S.checks[d + '|' + r.key]; return `<td style="font-size:7pt">${c ? esc(c.who) : ''}</td>`; }).join('')}</tr></table>
+    <table class="fx"><tr><th style="width:18mm">日付</th><th>不備が生じた際の対応</th></tr>${S.days.map(d => { const c = S.checks[d + '|' + r.key]; return c && c.ng.length ? `<tr><td>${+d.slice(5, 7)}/${+d.slice(8)}</td><td>${esc(c.fix)}</td></tr>` : ''; }).join('') || '<tr><td></td><td>　</td></tr>'}</table></section>`; }).join('')}`;
+}
+
 function renderHyg() {
   if (!D.hyg) { $('hyg-today').innerHTML = '<p class="k" style="margin:0">読み込めませんでした</p>'; return; }
   const t = D.hyg.today, own = !!(D.me && D.me.owner), me = (D.me && D.me.name) || '';
@@ -3376,7 +3444,7 @@ function renderHyg() {
     ib.querySelectorAll('[data-hie]').forEach(b => b.onclick = () => { const i = b.dataset.hie, it = t.items[i]; setValueX({ field: 'hygitem', value: { action: 'edit', name: it.name, lo: it.kind === 'temp' ? $('hi-lo-' + i).value : '', hi: it.kind === 'temp' ? $('hi-hi-' + i).value : '', when: $('hi-t-' + i).value } }); });
     ib.querySelectorAll('[data-hio]').forEach(b => b.onclick = () => { const it = t.items[b.dataset.hio]; if (confirm(`「${it.name}」の記録を停止しますか? これまでの記録は残ります。`)) setValueX({ field: 'hygitem', value: { action: 'off', name: it.name } }); });
   }
-  renderHygPlan(own);
+  renderHygPlan(own); renderHygChk();
   // 月の記録表
   const ms = Object.keys(D.hyg.months || {}).sort().reverse(), chips = $('hyg-chips');
   if (!ms.length) { chips.innerHTML = ''; $('hyg-month').innerHTML = '<p class="k" style="margin:0">記録が蓄積されると、ここに月次の記録表が作成されます</p>'; return; }

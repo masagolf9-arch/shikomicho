@@ -947,6 +947,15 @@ details.db-d>summary::-webkit-details-marker{display:none}
 .intake .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}.intake .acts .btn{white-space:normal;text-align:center;line-height:1.35;padding:8px 14px;margin:0}
 .menu{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 8px}.menu button{font-size:13px;gap:6px}.menu button{white-space:nowrap}.menu .ic{width:52px;height:52px;border-radius:12px}.menu .ic svg{width:26px;height:26px}.menu .badge{right:calc(50% - 32px)}
 #hyg-plan{container-type:inline-size}
+.hd-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px}.hd-meta label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2);min-width:0}.hd-in{display:flex;gap:6px}.hd-in input{flex:1;min-width:0}
+.hd-doc{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg)}.hd-title{margin:0 0 8px;font-size:16px;text-align:center}.hd-p{margin:0 0 8px;font-size:14px;line-height:1.8}
+.hd-ch{border-top:1px solid var(--line);padding:8px 0}.hd-ch>summary{cursor:pointer;font-weight:700}.hd-para{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:6px 0;border-bottom:1px dashed var(--line-2)}.hd-para p{flex:1 1 240px;margin:0;font-size:14px;line-height:1.8;min-width:0}.hd-para.ed p{border-left:3px solid var(--accent);padding-left:8px}
+.hd-edit{flex:1 1 100%}.hd-edit textarea{width:100%;font-size:14px;line-height:1.7}
+.hd-pt{width:100%;border-collapse:collapse;font-size:14px}.hd-pt th,.hd-pt td{border-bottom:1px solid var(--line-2);padding:6px;text-align:left}.hd-pt select{max-width:100%}
+.hd-hw{margin:0;padding-left:1.4em;font-size:14px;line-height:1.8}
+.hc-r{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}.hc-r>summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hc-g{font-size:12px;color:var(--ink-2);font-weight:700;margin:10px 0 2px}.hc-i{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line-2);font-size:14px}.hc-i>span:first-child{min-width:0}
+.hc-i .seg button{min-width:44px}.hc-fix{display:flex;flex-direction:column;gap:4px;margin-top:10px}.hc-pr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 @container (max-width:600px){.hp-tbl thead{display:none}.hp-tbl,.hp-tbl tbody,.hp-tbl tr,.hp-tbl td{display:block;width:100%}.hp-tbl tr{border-bottom:1px solid var(--line);padding:8px 0}.hp-tbl td{border:0;padding:2px 0}.hp-tbl td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--ink-2)}}
 .hp-tbl td:last-child .btn{white-space:nowrap}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .hc.main{background:color-mix(in srgb,var(--accent) 20%,var(--card));color:var(--ink);border:1px solid color-mix(in srgb,var(--accent) 50%,transparent)}}
@@ -1223,6 +1232,8 @@ body.pdet-on{overflow:hidden}
     <div class="card" id="hyg-eve" hidden></div>
     <h1 class="sub hy-sh">体調チェック</h1>
     <div class="card" id="hyg-health"></div>
+    <h1 class="sub hy-sh">点検表 <span class="k">衛生管理計画の別紙-3・4</span></h1>
+    <div class="card" id="hyg-chk"></div>
     <div id="hyg-items-wrap" hidden><h1 class="sub hy-sh">記録する項目 <span class="k">店主のみ</span></h1>
     <div class="card" id="hyg-items" hidden></div></div>
     <h1 class="sub" id="hyg-plan-h">衛生管理計画</h1>
@@ -1327,6 +1338,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=221"></script>
+<script src="app.js?v=222"></script>
 </body>
 </html>
