@@ -4005,6 +4005,13 @@ const TAG_SIZES = {
   big: { label: '大きめ', w: 95, h: 132, per: 4, k: 1.45 },
   tent: { label: '二つ折り(立てる)', w: 95, h: 64, per: 4, k: 1, row: true, tent: true }
 };
+// 自由な大きさ(幅・高さをmmで入力)。A4(194×281mm の印刷範囲)に並ぶ枚数と、文字の倍率を計算する
+function tagSize(st) {
+  if (st.size !== 'custom') return TAG_SIZES[st.size] || TAG_SIZES.std;
+  const w = Math.max(40, Math.min(190, Number(st.cw) || 80)), h = Math.max(25, Math.min(270, Number(st.ch) || 50)), gap = 3;
+  const cols = Math.max(1, Math.floor((194 + gap) / (w + gap))), rows = Math.max(1, Math.floor((281 + gap) / (h + gap)));
+  return { label: '自由', w, h, per: cols * rows, cols, k: Math.max(.5, Math.min(2.4, w > h * 1.15 ? Math.min(w / 95, h / 64) : Math.min(w / 95, h / 132) * 1.45)), row: w > h * 1.15 };
+}
 const TAG_PMODES = { inc: '税込', both: '税込+本体価格', ex: '本体価格+税込' };
 const TAG_SHOW = [['shop', '店名・ロゴ'], ['photo', '写真'], ['desc', 'ひとこと'], ['en', '英語'], ['qty', '内容量'], ['life', '日持ち'], ['band', '帯'], ['alg', 'アレルゲン'], ['qr', 'QRコード']];
 const TAG_BANDS = ['季節限定', '人気', '新商品', '数量限定', 'おすすめ', '店主のおすすめ'];
@@ -4015,7 +4022,7 @@ function tagStyle() {
   let o = null; try { o = JSON.parse((D.shopInfo || {}).tagStyle || 'null'); } catch (e) {}
   if (!o) return JSON.parse(JSON.stringify(TAG_DEF));
   // 古い設定(QRを値札にも入れる)を引き継ぐ
-  return { tpl: o.tpl || 'plain', size: TAG_SIZES[o.size] ? o.size : 'std', pmode: TAG_PMODES[o.pmode] ? o.pmode : 'inc', fs: TAG_FS[o.fs] ? o.fs : 'm', acc: o.acc || '', bg: o.bg || '', show: Object.assign({}, o.show || {}) };
+  return { tpl: o.tpl || 'plain', size: TAG_SIZES[o.size] || o.size === 'custom' ? o.size : 'std', cw: o.cw || 80, ch: o.ch || 50, pmode: TAG_PMODES[o.pmode] ? o.pmode : 'inc', fs: TAG_FS[o.fs] ? o.fs : 'm', acc: o.acc || '', bg: o.bg || '', show: Object.assign({}, o.show || {}) };
 }
 // 編集中の値(保存前)。商品を切り替えると読み直す
 let TG = null;
@@ -4054,7 +4061,7 @@ function tagMotif(c, w, h) {
 const tyen = n => Number(n).toLocaleString('ja-JP');
 // 1枚の値札(HTML)。ミリで組むので、画面の見え方と印刷が同じになる。imgSrc は写真のデータURL
 function tagHtml(p, d, st, imgSrc) {
-  const S = TAG_SIZES[st.size] || TAG_SIZES.std, sh = st.show || {}, c = tagColors(st), k = S.k * (TAG_FS[st.fs] || TAG_FS.m)[1], W = S.w, H = S.h, b = brand();
+  const S = tagSize(st), sh = st.show || {}, c = tagColors(st), k = S.k * (TAG_FS[st.fs] || TAG_FS.m)[1], W = S.w, H = S.h, b = brand();
   const alg = (p.label && p.label.allergens) || [], ex = p.tax && p.tax.takeout ? Math.round(p.tax.takeout.ex) : null;
   const photo = sh.photo && imgSrc;
   // 写真: 回転しても隙間が出ないよう、角度に応じて少し大きくする
@@ -4117,13 +4124,13 @@ function tagBox() {
   return `<div class="card" id="tg-card" style="margin-top:12px">
     <p style="margin:0 0 4px"><b>値札(プライスカード)</b> <span class="k">型・大きさ・載せる項目は店舗で共通です。中身と写真は商品ごとに設定します</span></p>
     <div class="tg-wrap">
-      <div class="tg-pv"><div class="tg-stage" id="tg-stage"></div><p class="k" style="margin:6px 0 0;text-align:center">${esc(p.name)}・実際の大きさ ${TAG_SIZES[st.size].w}×${TAG_SIZES[st.size].h * (TAG_SIZES[st.size].tent ? 2 : 1)}mm${hasImg && st.show.photo ? '・写真はドラッグで位置を動かせます' : ''}</p></div>
+      <div class="tg-pv"><div class="tg-stage" id="tg-stage"></div><p class="k" style="margin:6px 0 0;text-align:center">${esc(p.name)}・実際の大きさ ${tagSize(st).w}×${tagSize(st).h * (tagSize(st).tent ? 2 : 1)}mm(A4に${tagSize(st).per}枚)${hasImg && st.show.photo ? '・写真はドラッグで位置を動かせます' : ''}</p></div>
       <div class="tg-ctl">
         <div class="tg-sec"><span class="k">型</span><div class="seg tg-tpls" id="tg-tpl">${tpls.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${st.tpl === v}"><i style="background:${v === 'plain' ? '#fff' : TPL[v].bg};border-color:${v === 'plain' ? '#111' : TPL[v].accent}"></i>${esc(l)}</button>`).join('')}</div></div>
         <div class="tg-sec"><span class="k">アクセントの色(枠・店名・帯)</span><div class="brand-colors" id="tg-acc">${['', '#111111', '#a8322a', '#b5541c', '#8a4b1c', '#c9a45c', '#2f7d6d', '#4f8a2e', '#1d7fb3', '#1f2a44', '#d6577a', '#5a4fcf'].map(v => `<button type="button" class="sw2" data-v="${v}" aria-pressed="${(st.acc || '') === v}" style="background:${v || 'conic-gradient(#a8322a,#2f7d6d,#1d7fb3,#d6577a,#a8322a)'}" title="${v ? v : '型の色のまま'}"></button>`).join('')}<input type="color" id="tg-accc" value="${st.acc || '#a8322a'}" aria-label="ほかの色"></div></div>
         <div class="tg-sec"><span class="k">地の色</span><div class="brand-colors" id="tg-bg">${['', '#ffffff', '#fbf6ea', '#f5ecdc', '#fdeef2', '#eef6e6', '#e6f5fb', '#fff4d6', '#1f2a44', '#18352d', '#2b1d12', '#111111'].map(v => `<button type="button" class="sw2" data-v="${v}" aria-pressed="${(st.bg || '') === v}" style="background:${v || 'conic-gradient(#f5ecdc,#fdeef2,#e6f5fb,#eef6e6,#f5ecdc)'};${v === '#ffffff' ? 'border-color:#ddd' : ''}" title="${v ? v : '型の色のまま'}"></button>`).join('')}<input type="color" id="tg-bgc" value="${st.bg || '#ffffff'}" aria-label="ほかの色"></div></div>
         <div class="tg-sec"><span class="k">文字の大きさ</span><div class="seg" id="tg-fs">${Object.keys(TAG_FS).map(v => opt(v, TAG_FS[v][0], st.fs || 'm')).join('')}</div></div>
-        <div class="tg-sec"><span class="k">大きさ</span><div class="seg" id="tg-size">${Object.keys(TAG_SIZES).map(v => opt(v, `${TAG_SIZES[v].label}(A4に${TAG_SIZES[v].per}枚)`, st.size)).join('')}</div></div>
+        <div class="tg-sec"><span class="k">大きさ</span><div class="seg" id="tg-size">${Object.keys(TAG_SIZES).map(v => opt(v, `${TAG_SIZES[v].label}(A4に${TAG_SIZES[v].per}枚)`, st.size)).join('')}${opt('custom', '自由に決める', st.size)}</div>${st.size === 'custom' ? `<div class="tg-cust"><label>幅<input type="number" id="tg-cw" min="40" max="190" value="${tagSize(st).w}">mm</label><label>高さ<input type="number" id="tg-ch" min="25" max="270" value="${tagSize(st).h}">mm</label><span class="k">幅40〜190mm・高さ25〜270mm</span></div>` : ''}</div>
         <div class="tg-sec"><span class="k">値段の見せ方</span><div class="seg" id="tg-pm">${Object.keys(TAG_PMODES).map(v => opt(v, TAG_PMODES[v], st.pmode)).join('')}</div></div>
         <div class="tg-sec"><span class="k">載せる項目</span><div class="tg-chk">${TAG_SHOW.map(([v, l]) => `<label><input type="checkbox" data-tgs="${v}"${st.show[v] ? ' checked' : ''}${v === 'qr' && !D.pubUrl ? ' disabled' : ''}>${l}</label>`).join('')}</div>${!D.pubUrl ? '<p class="k" style="margin:4px 0 0">QRコードは、お客様向けのアレルゲン一覧を公開すると使えます。</p>' : ''}</div>
         ${canEdit ? `<details class="tg-sec" id="tg-edit" open><summary><b>「${esc(p.name)}」の中身</b></summary>
@@ -4159,7 +4166,7 @@ async function tagPreview() {
   const st = tagStyle(), id = tagImgId(p, TG), src = await tagImgSrc(id);
   stage.innerHTML = `<div class="tg-scale">${tagHtml(p, TG, st, src)}</div>`;
   // 見本を枠の幅に合わせて縮める(1mm = 96/25.4 px)
-  const S = TAG_SIZES[st.size], wpx = S.w * 96 / 25.4, hpx = S.h * (S.tent ? 2 : 1) * 96 / 25.4, sc = Math.min(1, (stage.clientWidth || 320) / wpx);
+  const S = tagSize(st), wpx = S.w * 96 / 25.4, hpx = S.h * (S.tent ? 2 : 1) * 96 / 25.4, sc = Math.min(1, (stage.clientWidth || 320) / wpx);
   const inner = stage.firstChild; inner.style.transform = `scale(${sc})`; inner.style.margin = sc < 1 ? '0' : '0 auto'; inner.style.transformOrigin = '0 0'; stage.style.height = Math.ceil(hpx * sc) + 'px';
   // 写真をドラッグで動かす
   stage.querySelectorAll('[data-tgph]').forEach(ph => {
@@ -4184,13 +4191,16 @@ function tagSaveStyle(st) {
   clearTimeout(tagStyleT); tagStyleT = setTimeout(async () => { const r = await api({ kind: 'app_set', field: 'shop', value: { tagStyle: JSON.stringify(st) } }).catch(() => ({ ok: false })); if (!r.ok) toast(r.error || '値札の設定を保存できませんでした', 'ng'); }, 600);
 }
 // 型や項目を変えたときは、値札の箱ごと描き直す(入力中の値は TG に残る)
-function tagRedraw() { const box = $('tg-card'); if (!box) return; const h = document.createElement('div'); h.innerHTML = tagBox(); box.replaceWith(h.firstElementChild); bindTag(); }
+// 描き直しの途中で入力欄のフォーカスが外れると、もう一度呼ばれることがあるので1回にまとめる
+let tagRedrawing = false;
+function tagRedraw() { if (tagRedrawing) return; const box = $('tg-card'); if (!box || !box.isConnected) return; tagRedrawing = true; try { const h = document.createElement('div'); h.innerHTML = tagBox(); box.replaceWith(h.firstElementChild); bindTag(); } finally { tagRedrawing = false; } }
 function bindTag() {
   if (!$('tg-card')) return;
   tagPreview();
   const st = tagStyle();
   const seg = (id, key) => $(id) && $(id).querySelectorAll('button').forEach(b => b.onclick = () => { st[key] = b.dataset.v; tagSaveStyle(st); });
-  seg('tg-tpl', 'tpl'); seg('tg-size', 'size'); seg('tg-pm', 'pmode'); seg('tg-fs', 'fs');
+  seg('tg-tpl', 'tpl'); seg('tg-size', 'size');
+  ['cw', 'ch'].forEach(k => { const el = $('tg-' + k); if (el) el.onchange = () => { st[k] = Math.round(Number(el.value) || 0); st.size = 'custom'; tagSaveStyle(st); }; }); seg('tg-pm', 'pmode'); seg('tg-fs', 'fs');
   [['tg-acc', 'acc'], ['tg-bg', 'bg']].forEach(([id, key]) => { $(id).querySelectorAll('button').forEach(b => b.onclick = () => { st[key] = b.dataset.v; tagSaveStyle(st); }); $(id + 'c').onchange = e => { st[key] = e.target.value; tagSaveStyle(st); }; });
   document.querySelectorAll('[data-tgs]').forEach(c => c.onchange = () => { st.show[c.dataset.tgs] = c.checked ? 1 : 0; tagSaveStyle(st); });
   if (!$('tg-edit')) { bindTagPrint(); return; }
@@ -4236,7 +4246,7 @@ async function tagPrint(list) {
   if (!list.length) { chat('商品が登録されていません'); return; }
   if (TG && TG.dirty && list.some(p => p.name === TG.name)) toast('保存していない変更も、この印刷には反映されます');
   await fontsReady();
-  const st = tagStyle(), S = TAG_SIZES[st.size];
+  const st = tagStyle(), S = tagSize(st);
   const items = await Promise.all(list.map(async p => { const d = TG && TG.name === p.name ? TG : tagDraft(p); return tagHtml(p, d, st, st.show.photo ? await tagImgSrc(tagImgId(p, d)) : ''); }));
   openPrint(`<style>@page{size:A4;margin:8mm}.tgs{display:grid;grid-template-columns:repeat(${S.cols || 2},${S.w}mm);gap:${S.tent ? 4 : 3}mm;justify-content:center}.tgs>*{break-inside:avoid;page-break-inside:avoid}</style>
     <p class="noprint k" style="margin:0 0 8px">A4に${S.per}枚ずつ並びます。${S.tent ? '点線で山折りにすると、両側から読める立て札になります。' : 'はさみやカッターで切り分けてください。'}印刷の設定で「倍率100%(実際のサイズ)」を選んでください。</p><div class="tgs">${items.join('')}</div>`, { bare: true });
