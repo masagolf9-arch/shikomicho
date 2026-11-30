@@ -4008,26 +4008,32 @@ const TAG_PMODES = { inc: '税込', both: '税込+本体価格', ex: '本体価�
 const TAG_SHOW = [['shop', '店名・ロゴ'], ['photo', '写真'], ['desc', 'ひとこと'], ['en', '英語'], ['qty', '内容量'], ['life', '日持ち'], ['band', '帯'], ['alg', 'アレルゲン'], ['qr', 'QRコード']];
 const TAG_BANDS = ['季節限定', '人気', '新商品', '数量限定', 'おすすめ', '店主のおすすめ'];
 const ALG_EN = { 'えび': 'Shrimp', 'かに': 'Crab', 'くるみ': 'Walnut', '小麦': 'Wheat', 'そば': 'Buckwheat', '卵': 'Egg', '乳': 'Milk', '乳成分': 'Milk', '落花生': 'Peanut', 'カシューナッツ': 'Cashew', 'アーモンド': 'Almond', 'あわび': 'Abalone', 'いか': 'Squid', 'いくら': 'Salmon roe', 'オレンジ': 'Orange', 'キウイフルーツ': 'Kiwi', '牛肉': 'Beef', 'ごま': 'Sesame', 'さけ': 'Salmon', 'さば': 'Mackerel', '大豆': 'Soybean', '鶏肉': 'Chicken', 'バナナ': 'Banana', '豚肉': 'Pork', 'まつたけ': 'Matsutake', 'もも': 'Peach', 'やまいも': 'Yam', 'りんご': 'Apple', 'ゼラチン': 'Gelatin', 'マカダミアナッツ': 'Macadamia' };
-const TAG_DEF = { tpl: 'plain', size: 'std', pmode: 'inc', show: { shop: 1, photo: 1, desc: 1, en: 0, qty: 1, life: 0, band: 1, alg: 1, qr: 0 } };
+const TAG_FS = { s: ['小さめ', .86], m: ['標準', 1], l: ['大きめ', 1.14], xl: ['特大', 1.28] };
+const TAG_DEF = { tpl: 'plain', size: 'std', pmode: 'inc', fs: 'm', acc: '', bg: '', show: { shop: 1, photo: 1, desc: 1, en: 0, qty: 1, life: 0, band: 1, alg: 1, qr: 0 } };
 function tagStyle() {
   let o = null; try { o = JSON.parse((D.shopInfo || {}).tagStyle || 'null'); } catch (e) {}
   if (!o) return JSON.parse(JSON.stringify(TAG_DEF));
   // 古い設定(QRを値札にも入れる)を引き継ぐ
-  return { tpl: o.tpl || 'plain', size: TAG_SIZES[o.size] ? o.size : 'std', pmode: TAG_PMODES[o.pmode] ? o.pmode : 'inc', show: Object.assign({}, o.show || {}) };
+  return { tpl: o.tpl || 'plain', size: TAG_SIZES[o.size] ? o.size : 'std', pmode: TAG_PMODES[o.pmode] ? o.pmode : 'inc', fs: TAG_FS[o.fs] ? o.fs : 'm', acc: o.acc || '', bg: o.bg || '', show: Object.assign({}, o.show || {}) };
 }
 // 編集中の値(保存前)。商品を切り替えると読み直す
 let TG = null;
 function tagDraft(p) {
   const t = p.tag || {};
-  return { name: p.name, desc: t.desc || '', en: t.en || '', qty: t.qty || '', life: t.life || '', band: t.band || '', sets: (t.sets || []).map(x => ({ k: x.k, v: x.v })), ph: Object.assign({ z: 1, x: 0, y: 0, r: 0 }, t.ph || {}), img: t.img || '', noPhoto: !!t.noPhoto, dirty: false };
+  return { name: p.name, desc: t.desc || '', en: t.en || '', qty: t.qty || '', life: t.life || '', band: t.band || '', note: t.note || '', sets: (t.sets || []).map(x => ({ k: x.k, v: x.v })), ph: Object.assign({ z: 1, x: 0, y: 0, r: 0 }, t.ph || {}), img: t.img || '', noPhoto: !!t.noPhoto, dirty: false };
 }
 // 値札に使う写真: 値札用の写真 → なければ商品の写真(作り方の1枚目)
 const tagImgId = (p, d) => { d = d || p.tag || {}; if (d.noPhoto) return ''; return d.img || (p.simgs || [])[0] || ''; };
 function tagColors(st) {
   const b = brand();
-  if (st.tpl === 'plain') return { bg: '#ffffff', bg2: '#f1f1f1', ink: '#111111', soft: '#555555', acc: b.color || '#111111', F: (FONTS[b.font] || FONTS.gothic).css, motif: 'none', T: null };
-  const T = TPL[st.tpl] || TPL.wa;
-  return { bg: T.bg, bg2: T.bg2, ink: T.ink, soft: T.soft, acc: b.color || T.accent, F: (FONTS[b.font] || FONTS[T.font]).css, motif: T.motif, T };
+  let c;
+  if (st.tpl === 'plain') c = { bg: '#ffffff', bg2: '#f1f1f1', ink: '#111111', soft: '#555555', acc: b.color || '#111111', F: (FONTS[b.font] || FONTS.gothic).css, motif: 'none', T: null };
+  else { const T = TPL[st.tpl] || TPL.wa; c = { bg: T.bg, bg2: T.bg2, ink: T.ink, soft: T.soft, acc: b.color || T.accent, F: (FONTS[b.font] || FONTS[T.font]).css, motif: T.motif, T }; }
+  // 値札だけの色(アクセント・地の色)。地を変えたら、文字は読みやすい黒か白にする
+  if (st.acc) c.acc = st.acc;
+  if (st.bg) { const n = parseInt(st.bg.slice(1), 16), L = (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255, dark = L < .55; c.bg = st.bg; c.bg2 = dark ? '#ffffff22' : '#00000012'; c.ink = dark ? '#ffffff' : '#1a1a1a'; c.soft = dark ? '#ffffffcc' : '#555555'; }
+  c.onAcc = (() => { const n = parseInt(c.acc.slice(1, 7), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255 > .62 ? '#1a1a1a' : '#ffffff'; })();
+  return c;
 }
 // 模様: 印刷でもきれいに出るよう、CSSの背景とSVGで描く
 function tagMotif(c, w, h) {
@@ -4047,7 +4053,7 @@ function tagMotif(c, w, h) {
 const tyen = n => Number(n).toLocaleString('ja-JP');
 // 1枚の値札(HTML)。ミリで組むので、画面の見え方と印刷が同じになる。imgSrc は写真のデータURL
 function tagHtml(p, d, st, imgSrc) {
-  const S = TAG_SIZES[st.size] || TAG_SIZES.std, sh = st.show || {}, c = tagColors(st), k = S.k, W = S.w, H = S.h, b = brand();
+  const S = TAG_SIZES[st.size] || TAG_SIZES.std, sh = st.show || {}, c = tagColors(st), k = S.k * (TAG_FS[st.fs] || TAG_FS.m)[1], W = S.w, H = S.h, b = brand();
   const alg = (p.label && p.label.allergens) || [], ex = p.tax && p.tax.takeout ? Math.round(p.tax.takeout.ex) : null;
   const photo = sh.photo && imgSrc;
   // 写真: 回転しても隙間が出ないよう、角度に応じて少し大きくする
@@ -4070,7 +4076,7 @@ function tagHtml(p, d, st, imgSrc) {
   const qr = sh.qr && D.pubUrl ? qrDataUrl(D.pubUrl, 160) : '';
   const logo = sh.shop && b.logo ? `<img src="${b.logo}" alt="" style="height:${4.6 * k}mm;max-width:${20 * k}mm;object-fit:contain">` : '';
   const head = sh.shop ? `<div style="display:flex;align-items:center;gap:1.4mm;font-size:${2.5 * k}mm;font-weight:700;letter-spacing:.12em;color:${c.acc}">${logo}<span>${esc(D.shop)}</span></div>` : '';
-  const band = sh.band && d.band ? `<div style="position:absolute;top:0;right:4mm;background:${c.acc};color:${st.tpl === 'yo' || st.tpl === 'oseibo' ? c.bg : '#fff'};font-size:${2.5 * k}mm;font-weight:700;padding:1mm 2.2mm 1.4mm;border-radius:0 0 1.6mm 1.6mm;letter-spacing:.08em;z-index:2">${esc(d.band)}</div>` : '';
+  const band = sh.band && d.band ? `<div style="position:absolute;top:0;right:4mm;background:${c.acc};color:${c.onAcc};font-size:${2.5 * k}mm;font-weight:700;padding:1mm 2.2mm 1.4mm;border-radius:0 0 1.6mm 1.6mm;letter-spacing:.08em;z-index:2">${esc(d.band)}</div>` : '';
   const body = `<div style="position:relative;display:flex;flex-direction:column;justify-content:center;gap:${.9 * k}mm;min-width:0;flex:1;text-align:${photo && S.row ? 'left' : 'center'};align-items:${photo && S.row ? 'flex-start' : 'center'}">
     ${head}
     <div style="font-size:${nfs}mm;font-weight:700;line-height:1.25">${esc(nm)}</div>
@@ -4080,6 +4086,7 @@ function tagHtml(p, d, st, imgSrc) {
     ${priceHtml}
     ${sets ? `<div style="font-size:${2.9 * k}mm;line-height:1.5">${sets}</div>` : ''}
     ${meta ? `<div style="font-size:${2.4 * k}mm;color:${c.soft}">${esc(meta)}</div>` : ''}
+    ${d.note ? `<div style="font-size:${2.6 * k}mm;font-weight:700;color:${c.acc}">${esc(d.note)}</div>` : ''}
     ${algTxt ? `<div style="font-size:${2.15 * k}mm;line-height:1.4;border-top:.2mm solid ${c.soft}66;padding-top:${.8 * k}mm;margin-top:${.3 * k}mm;max-width:100%">${esc(algTxt)}</div>` : ''}
   </div>`;
   const bord = st.tpl === 'plain' ? `border:.4mm solid ${c.acc};` : `border:.8mm double ${c.acc};`;
@@ -4112,6 +4119,9 @@ function tagBox() {
       <div class="tg-pv"><div class="tg-stage" id="tg-stage"></div><p class="k" style="margin:6px 0 0;text-align:center">${esc(p.name)}・実際の大きさ ${TAG_SIZES[st.size].w}×${TAG_SIZES[st.size].h * (TAG_SIZES[st.size].tent ? 2 : 1)}mm${hasImg && st.show.photo ? '・写真はドラッグで位置を動かせます' : ''}</p></div>
       <div class="tg-ctl">
         <div class="tg-sec"><span class="k">型</span><div class="seg tg-tpls" id="tg-tpl">${tpls.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${st.tpl === v}"><i style="background:${v === 'plain' ? '#fff' : TPL[v].bg};border-color:${v === 'plain' ? '#111' : TPL[v].accent}"></i>${esc(l)}</button>`).join('')}</div></div>
+        <div class="tg-sec"><span class="k">アクセントの色(枠・店名・帯)</span><div class="brand-colors" id="tg-acc">${['', '#111111', '#a8322a', '#b5541c', '#8a4b1c', '#c9a45c', '#2f7d6d', '#4f8a2e', '#1d7fb3', '#1f2a44', '#d6577a', '#5a4fcf'].map(v => `<button type="button" class="sw2" data-v="${v}" aria-pressed="${(st.acc || '') === v}" style="background:${v || 'conic-gradient(#a8322a,#2f7d6d,#1d7fb3,#d6577a,#a8322a)'}" title="${v ? v : '型の色のまま'}"></button>`).join('')}<input type="color" id="tg-accc" value="${st.acc || '#a8322a'}" aria-label="ほかの色"></div></div>
+        <div class="tg-sec"><span class="k">地の色</span><div class="brand-colors" id="tg-bg">${['', '#ffffff', '#fbf6ea', '#f5ecdc', '#fdeef2', '#eef6e6', '#e6f5fb', '#fff4d6', '#1f2a44', '#18352d', '#2b1d12', '#111111'].map(v => `<button type="button" class="sw2" data-v="${v}" aria-pressed="${(st.bg || '') === v}" style="background:${v || 'conic-gradient(#f5ecdc,#fdeef2,#e6f5fb,#eef6e6,#f5ecdc)'};${v === '#ffffff' ? 'border-color:#ddd' : ''}" title="${v ? v : '型の色のまま'}"></button>`).join('')}<input type="color" id="tg-bgc" value="${st.bg || '#ffffff'}" aria-label="ほかの色"></div></div>
+        <div class="tg-sec"><span class="k">文字の大きさ</span><div class="seg" id="tg-fs">${Object.keys(TAG_FS).map(v => opt(v, TAG_FS[v][0], st.fs || 'm')).join('')}</div></div>
         <div class="tg-sec"><span class="k">大きさ</span><div class="seg" id="tg-size">${Object.keys(TAG_SIZES).map(v => opt(v, `${TAG_SIZES[v].label}(A4に${TAG_SIZES[v].per}枚)`, st.size)).join('')}</div></div>
         <div class="tg-sec"><span class="k">値段の見せ方</span><div class="seg" id="tg-pm">${Object.keys(TAG_PMODES).map(v => opt(v, TAG_PMODES[v], st.pmode)).join('')}</div></div>
         <div class="tg-sec"><span class="k">載せる項目</span><div class="tg-chk">${TAG_SHOW.map(([v, l]) => `<label><input type="checkbox" data-tgs="${v}"${st.show[v] ? ' checked' : ''}${v === 'qr' && !D.pubUrl ? ' disabled' : ''}>${l}</label>`).join('')}</div>${!D.pubUrl ? '<p class="k" style="margin:4px 0 0">QRコードは、お客様向けのアレルゲン一覧を公開すると使えます。</p>' : ''}</div>
@@ -4121,6 +4131,7 @@ function tagBox() {
             <label>英語の商品名<input id="tg-en" maxlength="40" value="${esc(d.en)}" placeholder="例: Strawberry Daifuku"></label>
             <label>内容量<input id="tg-qty" maxlength="20" value="${esc(d.qty)}" placeholder="例: 1個 / 6個入"></label>
             <label>日持ち<input id="tg-life" maxlength="20" value="${esc(d.life)}" placeholder="例: 当日中 / 3日"></label>
+            <label>ひとこと(下の段)<input id="tg-note" maxlength="40" value="${esc(d.note)}" placeholder="例: ご予約承ります / 本日焼きたて"></label>
             <label>帯<input id="tg-band" maxlength="10" list="tg-bands" value="${esc(d.band)}" placeholder="例: 季節限定"><datalist id="tg-bands">${TAG_BANDS.map(x => `<option value="${x}">`).join('')}</datalist></label>
           </div>
           <div style="margin-top:8px"><span class="k">数で分けた値段(税込・4つまで)</span>
@@ -4178,11 +4189,12 @@ function bindTag() {
   tagPreview();
   const st = tagStyle();
   const seg = (id, key) => $(id) && $(id).querySelectorAll('button').forEach(b => b.onclick = () => { st[key] = b.dataset.v; tagSaveStyle(st); });
-  seg('tg-tpl', 'tpl'); seg('tg-size', 'size'); seg('tg-pm', 'pmode');
+  seg('tg-tpl', 'tpl'); seg('tg-size', 'size'); seg('tg-pm', 'pmode'); seg('tg-fs', 'fs');
+  [['tg-acc', 'acc'], ['tg-bg', 'bg']].forEach(([id, key]) => { $(id).querySelectorAll('button').forEach(b => b.onclick = () => { st[key] = b.dataset.v; tagSaveStyle(st); }); $(id + 'c').onchange = e => { st[key] = e.target.value; tagSaveStyle(st); }; });
   document.querySelectorAll('[data-tgs]').forEach(c => c.onchange = () => { st.show[c.dataset.tgs] = c.checked ? 1 : 0; tagSaveStyle(st); });
   if (!$('tg-edit')) { bindTagPrint(); return; }
   const live = (id, key) => $(id).oninput = () => { TG[key] = $(id).value; tagDirty(); tagPreview(); };
-  live('tg-desc', 'desc'); live('tg-en', 'en'); live('tg-qty', 'qty'); live('tg-life', 'life'); live('tg-band', 'band');
+  live('tg-desc', 'desc'); live('tg-en', 'en'); live('tg-qty', 'qty'); live('tg-life', 'life'); live('tg-band', 'band'); live('tg-note', 'note');
   const readSets = () => { TG.sets = [0, 1, 2, 3].map(i => ({ k: document.querySelector(`[data-sk="${i}"]`).value.trim(), v: parseInt(String(document.querySelector(`[data-sv="${i}"]`).value).replace(/[^\d]/g, '')) || 0 })); tagDirty(); tagPreview(); };
   document.querySelectorAll('[data-sk],[data-sv]').forEach(x => x.oninput = readSets);
   if ($('tg-z')) $('tg-z').oninput = e => { TG.ph.z = +e.target.value / 100; tagMoved(); };
@@ -4192,7 +4204,7 @@ function bindTag() {
   if ($('tg-nophoto')) $('tg-nophoto').onchange = e => { TG.noPhoto = !e.target.checked; tagDirty(); tagRedraw(); };
   $('tg-save').onclick = async () => {
     const b = $('tg-save'); b.disabled = true; $('tg-state').textContent = '保存しています…';
-    const r = await api({ kind: 'app_set', field: 'tag', product: TG.name, value: { desc: TG.desc, en: TG.en, qty: TG.qty, life: TG.life, band: TG.band, sets: TG.sets.filter(x => x.k && x.v), ph: TG.ph, noPhoto: TG.noPhoto } }).catch(() => ({ ok: false, error: '通信できませんでした' }));
+    const r = await api({ kind: 'app_set', field: 'tag', product: TG.name, value: { desc: TG.desc, en: TG.en, qty: TG.qty, life: TG.life, band: TG.band, note: TG.note, sets: TG.sets.filter(x => x.k && x.v), ph: TG.ph, noPhoto: TG.noPhoto } }).catch(() => ({ ok: false, error: '通信できませんでした' }));
     if (!r.ok) { b.disabled = false; $('tg-state').textContent = ''; toast(r.error || '保存できませんでした', 'ng'); return; }
     D = r.data; const keep = TG.name; TG = null; labelName = keep; renderAll(); toast('値札を保存しました', 'ok');
   };
