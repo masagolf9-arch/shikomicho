@@ -909,9 +909,10 @@ function renderMenu(q) {
   const TAB = { cost: 'cost', howto: 'howto', label: 'label', mat: 'mat', hyg: 'hyg', book: 'book', ws: 'ws', ct: 'ct', post: 'post', sales: 'sales', cal: 'cal', ev: 'ev' };
   const all = [['home', 'ホーム', () => show('today'), 0, 0, 'today']].concat(items.map(x => [x[0], x[1], x[2], x[3] || 0, x[4] || 0, TAB[x[0]] || '']), [['set', '設定', () => show('set'), 0, 0, 'set']]);
   const side = $('side');
-  side.innerHTML = `<div class="sname"><i></i>${esc(D.shop)}<small>${esc($('date').textContent)}</small></div>` + all.map(([k, l, , b, w, t], i) => tabLocked(k) || SH(k) ? '' : `<button type="button" data-i="${i}" data-tab="${t}" class="${w === 'p' ? 'p' : k === 'more' ? 'more' : ''}" style="--c:var(--c-${k})"${t && t === cur ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>${l}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
+  side.innerHTML = `<div class="sname"><i></i>${esc(D.shop)}<small>${esc($('date').textContent)}</small></div>` + all.map(([k, l, , b, w, t], i) => tabLocked(k) || SH(k) ? '' : `<button type="button" data-i="${i}" data-tab="${t}" class="${w === 'p' ? 'p' : k === 'more' ? 'more' : ''}" style="--c:var(--c-${k})"${t && t === cur ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>${l}${b ? `<span class="badge">${b}</span>` : ''}</button>`+(PAGE_GROUPS[t] && t !== 'today' ? `<div class="sside" data-for="${t}"${t === cur ? '' : ' hidden'}>${(pgLive[t] || PAGE_GROUPS[t].map(g => g[0])).map(n => `<button type="button" data-sside="${esc(n)}" data-st="${t}"${pgPick[t] === n && t === cur ? ' aria-current="true"' : ''}>${esc(n)}</button>`).join('')}</div>` : '')).join('');
   side.insertAdjacentHTML('beforeend', `<div class="gap"></div><div class="who">${esc(profileName || '')}${profileName ? ' · ' : ''}${esc(D.shop)}</div>`);
-  side.querySelectorAll('button').forEach(b => b.onclick = () => all[b.dataset.i][2]());
+  side.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => all[b.dataset.i][2]());
+  side.querySelectorAll('[data-sside]').forEach(b => b.onclick = () => { const t = b.dataset.st; pgPick[t] = b.dataset.sside; store.set('pg:' + t, pgPick[t]); if (cur === t) pageGroups(t); else show(t); window.scrollTo(0, 0); });
 }
 // ---------- 作り方(スタッフも見られる。書く・直すのは原価のカード) ----------
 function bindStepImgs(box) {
@@ -3239,6 +3240,7 @@ function pageGroups(t) {
   const hid = e => { for (let n = e; n && n !== sec; n = n.parentElement) if (n.hidden) return true; return false; };
   const live = G.map(([name, keys]) => [name, keys.map(block).filter(Boolean)]).filter(([, bl]) => bl.some(es => es.some(e => !hid(e))));
   pgLive[t] = live.map(g => g[0]);
+  setTimeout(() => sideSubs(t), 0);
   if (live.length < 2) { if (old) old.remove(); return; }
   if (!pgPick[t] || !live.some(g => g[0] === pgPick[t])) pgPick[t] = store.get('pg:' + t, live[0][0]); if (!live.some(g => g[0] === pgPick[t])) pgPick[t] = live[0][0];
   live.forEach(([name, bl]) => bl.forEach(es => es.forEach(e => { e.dataset.pg = name; if (name !== pgPick[t]) e.classList.add('pg-off'); })));
@@ -3264,7 +3266,15 @@ function pgReveal(el) {
   const t = sec.id.slice(2); if (n && n !== sec && n.dataset.pg && n.dataset.pg !== pgPick[t]) { pgPick[t] = n.dataset.pg; pageGroups(t); }
 }
 if (typeof Element !== 'undefined' && !Element.prototype.__pgSIV) { const siv = Element.prototype.scrollIntoView; Element.prototype.__pgSIV = 1; Element.prototype.scrollIntoView = function () { try { pgReveal(this); } catch (e) {} return siv.apply(this, arguments); }; }
-function tidyPage(t) { try { pgWatch(); pageGroups(t); foldLeads(t); } catch (e) { console.warn('tidy', e); } }
+// パソコンの左のメニュー: 開いている画面の下に、区分のボタンを出す
+function sideSubs(t) {
+  document.querySelectorAll('#side .sside').forEach(d => { const on = d.dataset.for === cur; d.hidden = !on; if (!on) return;
+    const names = pgLive[d.dataset.for]; if (names && names.join() !== [...d.querySelectorAll('[data-sside]')].map(b => b.dataset.sside).join()) {
+      d.innerHTML = names.map(n => `<button type="button" data-sside="${esc(n)}" data-st="${d.dataset.for}">${esc(n)}</button>`).join('');
+      d.querySelectorAll('[data-sside]').forEach(b => b.onclick = () => { const x = b.dataset.st; pgPick[x] = b.dataset.sside; store.set('pg:' + x, pgPick[x]); if (cur === x) pageGroups(x); else show(x); window.scrollTo(0, 0); }); }
+    d.querySelectorAll('[data-sside]').forEach(b => b.dataset.sside === pgPick[d.dataset.for] ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); });
+}
+function tidyPage(t) { try { pgWatch(); pageGroups(t); foldLeads(t); sideSubs(t); } catch (e) { console.warn('tidy', e); } }
 // 画面の中身があとから書きかわったとき(日報・教育の記録などの読み込み)も、区分の表示をかけ直す
 let pgT = null;
 const pgObs = typeof MutationObserver === 'function' ? new MutationObserver(ms => {
