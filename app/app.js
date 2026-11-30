@@ -329,7 +329,7 @@ function renderStart() {
   $('start-hide').onclick = e => { e.preventDefault(); store.set('startHide', 1); box.hidden = true; };
 }
 // 初期登録: 初日の30分で10品を原価つきでそろえる。レシピ・請求書の写真をまとめて選ぶ、文字で貼り付ける、よく使う材料を入れる
-// 写真は1枚ずつ順に送る(待つ間もほかの画面を使える)。進み具合はお店のデータから出すので、途中でやめても続きから
+// 写真は1枚ずつ順に送る(待つ間もほかの画面を使える)。習熟状況はお店のデータから出すので、途中でやめても続きから
 const INTAKE_GOAL = 10;
 let intakeQ = [], intakeBusy = false, intakeMsgs = [];
 function intakeState() {
@@ -903,7 +903,7 @@ function bindStepImgs(box) {
     if (r.ok) { IMG_CACHE[id] = `data:${r.type};base64,${r.data}`; im.src = IMG_CACHE[id]; } else im.alt = '写真を表示できませんでした';
   });
 }
-// ---------- トレーニング(プロ・11/29): 作り方を教本に、確認テスト、習得の記録(教本を確認 → テスト合格 → 独り立ち) ----------
+// ---------- トレーニング(プロ・11/29): 作り方を手順書に、理解度テスト、習熟度の記録(手順書を確認 → テスト合格 → 単独作業の承認) ----------
 let TR = null, trBusy = false, trQuiz = null, trLoading = false;
 const TR_HK = '衛生とアレルゲン';
 async function trLoad(quiet) {
@@ -912,23 +912,24 @@ async function trLoad(quiet) {
   TR = r && r.ok ? r : { error: (r && r.error) || '読み込めませんでした' };
   if (!quiet) renderHowto();
 }
-function trMark(s) { s = s || {}; return s.ok ? '<span class="pill" title="独り立ち">独り立ち</span>' : s.pass ? '<span class="pill gray" title="テスト合格">合格</span>' : s.read ? '<span class="k" title="教本を確認">確認済</span>' : '<span class="k">—</span>'; }
+// 習熟状況の印: 手順書を確認 ✓ → テスト合格 → 単独作業の承認(✓が3つ)
+function trMark(s) { s = s || {}; const c = (on, t) => `<span class="trk${on ? ' on' : ''}" title="${t}${on ? '' : '(未)'}">✓</span>`; return `<span class="trks">${c(s.read || s.pass || s.ok, '手順書を確認')}${c(s.pass || s.ok, 'テスト合格')}${c(s.ok, '単独作業を承認')}</span>`; }
 function trBoxHtml() {
-  if (!PL('training')) return `<div class="card" style="grid-column:1/-1"><b>トレーニング</b> <span class="pill gray">プロプラン</span><p class="k" style="margin:6px 0 0">プロプランでは、作り方を新人向けの教本として使い、確認テスト(作り方・アレルゲン・衛生)と、スタッフごとの習得の記録(教本を確認 → テスト合格 → 独り立ち)を管理できます。</p></div>`;
+  if (!PL('training')) return `<div class="card" style="grid-column:1/-1"><b>トレーニング</b> <span class="pill gray">プロプラン</span><p class="k" style="margin:6px 0 0">プロプランでは、作り方を新人向けの作業手順書として使い、理解度テスト(作り方・アレルゲン・衛生)と、スタッフごとの習熟度の記録(手順書を確認 → テスト合格 → 単独作業の承認)を管理できます。</p></div>`;
   if (!TR) return '<div class="card" style="grid-column:1/-1"><p class="k" style="margin:0">トレーニングを読み込んでいます…</p></div>';
   if (TR.error) return `<div class="card" style="grid-column:1/-1"><p class="k" style="margin:0">${esc(TR.error)}</p></div>`;
   const cols = [TR_HK].concat(TR.products.map(p => p.name)), my = TR.st[TR.me] || {};
   const done = cols.filter(c => (my[c] || {}).pass || (my[c] || {}).ok).length;
-  const table = TR.all ? `<div class="scroll" style="margin-top:10px"><table class="tr-tbl"><tr><th>メンバー</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${TR.people.map(p => `<tr><th>${esc(p.name)}${p.nameOnly ? ' <span class="k">名前のみ</span>' : ''}</th>${cols.map(c => { const s = (TR.st[p.name] || {})[c] || {}; return `<td>${trMark(s)}${TR.all ? `<div><button class="btn ghost sm" type="button" data-trok="${esc(p.name)}" data-t="${esc(c)}" data-on="${s.ok ? 0 : 1}">${s.ok ? '取り消す' : '独り立ち'}</button></div>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>
-    <p class="k" style="margin:8px 0 0">「独り立ち」は、一人で作業できると店主が認めた記録です。テストの合格は本人の回答で自動記録されます。名前だけ登録の方はテストを受けられないため、店主が独り立ちを記録します。</p>` : '';
-  return `<div class="card" style="grid-column:1/-1"><div class="row"><span><b>トレーニング</b> <span class="k">${esc(TR.me)}さんの進み具合 ${done}/${cols.length}</span></span></div>
-    <p class="k" style="margin:6px 0 8px">商品を開くと、作り方を教本として確認し、確認テストを受けられます。テストは店舗のレシピ・材料の表示・衛生記録の設定から作成します(5問・8割以上で合格)。</p>
-    <div class="ask"><button class="btn sm" type="button" id="tr-hyg">衛生とアレルゲンの確認テスト</button><span class="k">${trMark(my[TR_HK])}</span></div>${table}</div>`;
+  const table = TR.all ? `<div class="scroll" style="margin-top:10px"><table class="tr-tbl"><tr><th>メンバー</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${TR.people.map(p => `<tr><th>${esc(p.name)}${p.nameOnly ? ' <span class="k">名前のみ</span>' : ''}</th>${cols.map(c => { const s = (TR.st[p.name] || {})[c] || {}; return `<td>${trMark(s)}${TR.all ? `<div><button class="btn ghost sm" type="button" data-trok="${esc(p.name)}" data-t="${esc(c)}" data-on="${s.ok ? 0 : 1}">${s.ok ? '承認を取り消す' : '承認'}</button></div>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>
+    <p class="k" style="margin:8px 0 0">✓は左から「手順書を確認」「テスト合格」「単独作業を承認」です。単独作業の承認は、一人で作業できると店主が認めた記録です。テストの合格は本人の回答で自動記録されます。名前だけ登録の方はテストを受けられないため、店主が単独作業を承認します。</p>` : '';
+  return `<div class="card" style="grid-column:1/-1"><div class="row"><span><b>トレーニング</b> <span class="k">${esc(TR.me)}さんの習熟状況 ${done}/${cols.length}</span></span></div>
+    <p class="k" style="margin:6px 0 8px">商品を開くと、作り方を作業手順書として確認し、理解度テストを受けられます。テストは店舗のレシピ・材料の表示・衛生記録の設定から作成します(5問・8割以上で合格)。</p>
+    <div class="ask"><button class="btn sm" type="button" id="tr-hyg">衛生とアレルゲンの理解度テスト</button><span class="k">${trMark(my[TR_HK])}</span></div>${table}</div>`;
 }
 function trProdHtml(p) {
   if (!PL('training') || !TR || TR.error) return '';
   const s = (TR.st[TR.me] || {})[p.name] || {};
-  return `<div class="ask" style="margin-top:12px;flex-wrap:wrap">${s.read ? `<span class="pill gray">教本を確認済み(${esc(s.read)})</span>` : `<button class="btn ghost sm" type="button" id="tr-read">教本を確認しました</button>`}<button class="btn sm" type="button" id="tr-q">確認テストを受ける</button>${s.pass ? `<span class="pill">合格 ${esc(s.score || '')}</span>` : ''}${s.ok ? '<span class="pill">独り立ち</span>' : ''}</div>`;
+  return `<div class="ask" style="margin-top:12px;flex-wrap:wrap">${s.read ? `<span class="pill gray">手順書を確認済み(${esc(s.read)})</span>` : `<button class="btn ghost sm" type="button" id="tr-read">手順書を確認しました</button>`}<button class="btn sm" type="button" id="tr-q">理解度テストを受ける</button>${s.pass ? `<span class="pill">合格 ${esc(s.score || '')}</span>` : ''}${s.ok ? '<span class="pill">✓ 単独作業を承認済み</span>' : ''}</div>`;
 }
 async function trAct(body, after) {
   if (trBusy) return; trBusy = true;
@@ -945,7 +946,7 @@ function trDraw() {
   const box = $('howto-box'), Q = trQuiz; if (!box || !Q) return;
   const R = Q.result;
   box.innerHTML = `<div class="card" style="grid-column:1/-1">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="trq-back">← 戻る</button><b style="font-size:18px">確認テスト: ${esc(Q.target)}</b>${R ? `<span class="pill ${R.pass ? '' : 'warn'}">${R.pass ? '合格' : '不合格'} ${R.n}/${R.total}</span>` : `<span class="k">${Q.qs.length}問</span>`}</div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="trq-back">← 戻る</button><b style="font-size:18px">理解度テスト: ${esc(Q.target)}</b>${R ? `<span class="pill ${R.pass ? '' : 'warn'}">${R.pass ? '合格' : '不合格'} ${R.n}/${R.total}</span>` : `<span class="k">${Q.qs.length}問</span>`}</div>
     ${Q.qs.map((q, i) => { const rr = R && R.res[i]; return `<div class="trq${rr ? (rr.ok ? ' ok' : ' ng') : ''}"><p><b>問${i + 1}</b> ${esc(q.q)}</p><div class="trc">${q.choices.map((c, j) => `<button type="button" data-qi="${i}" data-c="${j}" aria-pressed="${Q.picks[i] === j}"${R ? ' disabled' : ''} class="${R && j === rr.a ? 'right' : ''}">${esc(c)}</button>`).join('')}</div>${rr ? `<p class="k" style="margin:6px 0 0">${rr.ok ? '正解' : '不正解'}: ${esc(rr.why)}</p>` : ''}</div>`; }).join('')}
     <div class="ask" style="margin-top:12px">${R ? `<button class="btn" type="button" id="trq-again">もう一度受ける</button>` : `<button class="btn" type="button" id="trq-go">回答する</button>`}</div></div>`;
   $('trq-back').onclick = () => { trQuiz = null; renderHowto(); };
