@@ -3357,6 +3357,7 @@ async function loadSup() {
   if (!CF) return;
   let r; try { r = await api({ kind: 'sup_list' }); } catch (e) { return; }
   if (!r || !r.ok) return;
+  if (r.hours && $('ct-hours')) $('ct-hours').textContent = r.hours;
   const ts = r.tickets || [], unread = ts.filter(t => t.status === 'wait').length, bs = $('badge-set');
   if (bs) bs.hidden = !unread;
   const box = $('ct-hist'); box.hidden = !ts.length; if (!ts.length) return;
