@@ -3997,7 +3997,7 @@ function printImage(cv, size) {
   openPrint(`<style>@page{size:${size};margin:0}.pimg{max-width:100%;max-height:calc(100vh - 110px);box-shadow:0 2px 12px rgba(0,0,0,.15)}@media print{.pimg{max-height:none;width:100%;box-shadow:none;display:block}}</style><div style="text-align:center"><img class="pimg" src="${url}" alt=""></div>`, { bare: true });
 }
 // ---------- 値札(プライスカード)をつくる(11/30) ----------
-// お店で1つの型(型・大きさ・値段の見せ方・載せる項目)と、商品ごとの中身(ひとこと・英語名・内容量・日持ち・帯・数で分けた値段・写真の位置)
+// お店で1つの型(型・大きさ・値段の見せ方・載せる項目)と、商品ごとの中身(商品説明・案内文・英語名・内容量・日持ち・帯・数で分けた値段・写真の位置)
 const TAG_SIZES = {
   mini: { label: '小さめ', w: 60, h: 40, per: 18, k: .7, row: true, cols: 3 },
   meishi: { label: '名刺', w: 91, h: 55, per: 10, k: .78, row: true },
@@ -4013,7 +4013,7 @@ function tagSize(st) {
   return { label: '自由', w, h, per: cols * rows, cols, k: Math.max(.5, Math.min(2.4, w > h * 1.15 ? Math.min(w / 95, h / 64) : Math.min(w / 95, h / 132) * 1.45)), row: w > h * 1.15 };
 }
 const TAG_PMODES = { inc: '税込', both: '税込+本体価格', ex: '本体価格+税込' };
-const TAG_SHOW = [['shop', '店名・ロゴ'], ['photo', '写真'], ['desc', 'ひとこと'], ['en', '英語'], ['qty', '内容量'], ['life', '日持ち'], ['band', '帯'], ['alg', 'アレルゲン'], ['qr', 'QRコード']];
+const TAG_SHOW = [['shop', '店名・ロゴ'], ['photo', '写真'], ['desc', '商品説明'], ['en', '英語'], ['qty', '内容量'], ['life', '日持ち'], ['band', '帯'], ['alg', 'アレルゲン'], ['qr', 'QRコード']];
 const TAG_BANDS = ['季節限定', '人気', '新商品', '数量限定', 'おすすめ', '店主のおすすめ'];
 const ALG_EN = { 'えび': 'Shrimp', 'かに': 'Crab', 'くるみ': 'Walnut', '小麦': 'Wheat', 'そば': 'Buckwheat', '卵': 'Egg', '乳': 'Milk', '乳成分': 'Milk', '落花生': 'Peanut', 'カシューナッツ': 'Cashew', 'アーモンド': 'Almond', 'あわび': 'Abalone', 'いか': 'Squid', 'いくら': 'Salmon roe', 'オレンジ': 'Orange', 'キウイフルーツ': 'Kiwi', '牛肉': 'Beef', 'ごま': 'Sesame', 'さけ': 'Salmon', 'さば': 'Mackerel', '大豆': 'Soybean', '鶏肉': 'Chicken', 'バナナ': 'Banana', '豚肉': 'Pork', 'まつたけ': 'Matsutake', 'もも': 'Peach', 'やまいも': 'Yam', 'りんご': 'Apple', 'ゼラチン': 'Gelatin', 'マカダミアナッツ': 'Macadamia' };
 const TAG_FS = { s: ['小さめ', .86], m: ['標準', 1], l: ['大きめ', 1.14], xl: ['特大', 1.28] };
@@ -4135,11 +4135,11 @@ function tagBox() {
         <div class="tg-sec"><span class="k">載せる項目</span><div class="tg-chk">${TAG_SHOW.map(([v, l]) => `<label><input type="checkbox" data-tgs="${v}"${st.show[v] ? ' checked' : ''}${v === 'qr' && !D.pubUrl ? ' disabled' : ''}>${l}</label>`).join('')}</div>${!D.pubUrl ? '<p class="k" style="margin:4px 0 0">QRコードは、お客様向けのアレルゲン一覧を公開すると使えます。</p>' : ''}</div>
         ${canEdit ? `<details class="tg-sec" id="tg-edit" open><summary><b>「${esc(p.name)}」の中身</b></summary>
           <div class="tg-fl">
-            <label>ひとこと<input id="tg-desc" maxlength="40" value="${esc(d.desc)}" placeholder="例: 北海道産小豆を炊いたつぶあん"></label>
+            <label>商品説明<input id="tg-desc" maxlength="40" value="${esc(d.desc)}" placeholder="例: 北海道産小豆を炊いたつぶあん"></label>
             <label>英語の商品名<input id="tg-en" maxlength="40" value="${esc(d.en)}" placeholder="例: Strawberry Daifuku"></label>
             <label>内容量<input id="tg-qty" maxlength="20" value="${esc(d.qty)}" placeholder="例: 1個 / 6個入"></label>
             <label>日持ち<input id="tg-life" maxlength="20" value="${esc(d.life)}" placeholder="例: 当日中 / 3日"></label>
-            <label>ひとこと(下の段)<input id="tg-note" maxlength="40" value="${esc(d.note)}" placeholder="例: ご予約承ります / 本日焼きたて"></label>
+            <label>案内文<input id="tg-note" maxlength="40" value="${esc(d.note)}" placeholder="例: ご予約承ります / 本日焼きたて"></label>
             <label>帯<input id="tg-band" maxlength="10" list="tg-bands" value="${esc(d.band)}" placeholder="例: 季節限定"><datalist id="tg-bands">${TAG_BANDS.map(x => `<option value="${x}">`).join('')}</datalist></label>
           </div>
           <div style="margin-top:8px"><span class="k">数で分けた値段(税込・4つまで)</span>
