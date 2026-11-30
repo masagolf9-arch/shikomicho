@@ -890,7 +890,21 @@ function renderMenu(q) {
   const items = items0.filter(x => F.has(x[0])).concat(restAll.length ? [['more', open ? '閉じる' : 'その他の機能', () => { MORE = !open; renderMenu(); }, open ? 0 : moreB]] : [], open ? restAll : []);
   const m = $('menu');
   m.innerHTML = items.map(([k, l, , b, w], i) => w === 'p' || tabLocked(k) || SH(k) ? '' : `<button type="button" data-i="${i}" style="--c:var(--c-${k})"><span class="ic${w === 'p' ? ' p' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg></span>${l}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
-  m.querySelectorAll('button').forEach(b => b.onclick = () => items[b.dataset.i][2]());
+  // アイコンを押すと、その画面の区分のボタンが下に出る(11/30)。区分を押すと、その区分を開く
+  const SUBT = { book: 'book', hyg: 'hyg', label: 'label', sales: 'sales' };
+  m.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => {
+    const it = items[b.dataset.i], t = SUBT[it[0]]; const old = m.querySelector('.msub'), was = old && old.dataset.k === it[0]; if (old) old.remove();
+    m.querySelectorAll('button[aria-expanded]').forEach(x => x.removeAttribute('aria-expanded'));
+    if (!t || !PAGE_GROUPS[t]) { it[2](); return; }
+    if (was) return;
+    if (!pgLive[t]) { const s0 = $('t-' + t), h0 = s0.hidden; s0.hidden = false; try { pageGroups(t); } finally { s0.hidden = h0; } }
+    const names = pgLive[t] && pgLive[t].length > 1 ? pgLive[t] : null; if (!names) { it[2](); return; }
+    const row = [...m.querySelectorAll('button[data-i]')].filter(x => x.offsetTop === b.offsetTop), last = row[row.length - 1];
+    const p = document.createElement('div'); p.className = 'msub'; p.dataset.k = it[0]; p.style.setProperty('--c', `var(--c-${it[0]})`);
+    p.innerHTML = `<b>${esc(it[1])}</b>` + names.map(n => `<button type="button" data-sub="${esc(n)}">${esc(n)}</button>`).join('');
+    last.after(p); b.setAttribute('aria-expanded', 'true');
+    p.querySelectorAll('[data-sub]').forEach(x => x.onclick = () => { pgPick[t] = x.dataset.sub; store.set('pg:' + t, pgPick[t]); p.remove(); it[2](); });
+  });
   // パソコンの広い画面では、同じメニューを左に縦に並べる
   const TAB = { cost: 'cost', howto: 'howto', label: 'label', mat: 'mat', hyg: 'hyg', book: 'book', ws: 'ws', ct: 'ct', post: 'post', sales: 'sales', cal: 'cal', ev: 'ev' };
   const all = [['home', 'ホーム', () => show('today'), 0, 0, 'today']].concat(items.map(x => [x[0], x[1], x[2], x[3] || 0, x[4] || 0, TAB[x[0]] || '']), [['set', '設定', () => show('set'), 0, 0, 'set']]);
@@ -3203,7 +3217,7 @@ const PAGE_GROUPS = {
   hyg: [['毎日の記録', ['本日の記録', '体調チェック', '点検表']], ['計画・書類', ['記録する項目', '衛生管理計画', '教育の記録', '月の記録表', '手引書']]],
   book: [['支払い', ['@top', '自動引き落とし']], ['現金', ['日報']], ['明細・書類', ['カード明細', '官公庁からの書類']], ['仕分け・税理士', ['請求書の仕分け', '科目ごとの合計']]]
 };
-const pgPick = {};
+const pgPick = {}, pgLive = {};
 function pgHeads(sec) { return [...sec.querySelectorAll('h1')].filter(h => !h.closest('.ph') && !h.closest('.card')); }
 const pgLabel = h => { let t = ''; for (const n of h.childNodes) { if (n.nodeType === 3) t += n.textContent; else break; } return (t || h.textContent).trim(); };
 // a の後ろ(a の中は除く)から b の手前まで(b を含む要素は除く)にある、いちばん外側の要素
@@ -3222,7 +3236,9 @@ function pageGroups(t) {
   if (!G) { if (old) old.remove(); return; }
   const hs = pgHeads(sec), ph = sec.querySelector('.ph');
   const block = k => { if (k === '@top') return hs.length ? pgBetween(sec, ph || null, false, hs[0]) : null; const i = hs.findIndex(h => k[0] === '~' ? pgLabel(h).includes(k.slice(1)) : pgLabel(h).startsWith(k)); if (i < 0) return null; return pgBetween(sec, hs[i], true, hs[i + 1] || null); };
-  const live = G.map(([name, keys]) => [name, keys.map(block).filter(Boolean)]).filter(([, bl]) => bl.some(es => es.some(e => !e.closest('[hidden]') && !e.hidden)));
+  const hid = e => { for (let n = e; n && n !== sec; n = n.parentElement) if (n.hidden) return true; return false; };
+  const live = G.map(([name, keys]) => [name, keys.map(block).filter(Boolean)]).filter(([, bl]) => bl.some(es => es.some(e => !hid(e))));
+  pgLive[t] = live.map(g => g[0]);
   if (live.length < 2) { if (old) old.remove(); return; }
   if (!pgPick[t] || !live.some(g => g[0] === pgPick[t])) pgPick[t] = store.get('pg:' + t, live[0][0]); if (!live.some(g => g[0] === pgPick[t])) pgPick[t] = live[0][0];
   live.forEach(([name, bl]) => bl.forEach(es => es.forEach(e => { e.dataset.pg = name; if (name !== pgPick[t]) e.classList.add('pg-off'); })));
