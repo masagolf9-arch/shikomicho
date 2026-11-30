@@ -179,6 +179,11 @@ function renderToday() {
   const list = notices();
   $('notices').innerHTML = list.length ? list.map(n => `<div class="card notice"><span class="mark ${n.type}">${n.type === 'up' ? '↑' : '?'}</span><div style="flex:1;min-width:0">${n.html}${n.cam ? '<div class="ask"><button class="btn ghost" type="button" data-cam>撮影する</button></div>' : ''}</div></div>`).join('')
     : '<div class="card notice"><span class="mark done">✓</span><div><p>確認待ちはありません。</p></div></div>';
+  // 入力欄がたくさん並ぶお知らせ(単価が未登録の材料など)は、先頭の2件だけ出して残りは押したら開く(11/30)
+  $('notices').querySelectorAll('.mq').forEach(m => { const rs = [...m.querySelectorAll(':scope > .mq-row')]; if (rs.length <= 3) return;
+    rs.slice(2).forEach(r => r.classList.add('pg-more'));
+    const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn ghost sm'; bt.style.marginTop = '8px'; bt.textContent = `残り${rs.length - 2}件を入力する`;
+    bt.onclick = () => { m.querySelectorAll('.pg-more').forEach(x => x.classList.remove('pg-more')); bt.remove(); }; m.after(bt); });
   const needPw = D.products.filter(p => !p.pw);
   $('notices').querySelectorAll('[data-pw]').forEach(b => b.onclick = () => {
     const i = b.dataset.pw, inp = $('pw-' + i), v = parseFloat(inp.value);
@@ -344,7 +349,7 @@ function renderIntake() {
   box.hidden = false;
   const left = intakeQ.filter(x => x.st === 'wait' || x.st === 'run').length, lost = (() => { try { return JSON.parse(localStorage.getItem('intakeLost') || '[]'); } catch (e) { return []; } })();
   const fewMats = (D.materials || []).length < 30;
-  box.innerHTML = `<div class="sh"><b>初期登録</b><span class="k">目標: ${INTAKE_GOAL}品の原価を登録</span></div>
+  box.innerHTML = `<div class="sh"><b>商品の原価登録</b><span class="k">目標: ${INTAKE_GOAL}品の原価を登録</span></div>
     <div class="goal">${S.ready.length}<small> / ${INTAKE_GOAL}品 原価算出済み</small></div>
     <div class="pg"><i style="width:${Math.min(100, S.ready.length / INTAKE_GOAL * 100)}%"></i></div>
     <p class="k" style="margin:8px 0 0">${S.goods.length ? `登録済みの商品 ${S.goods.length}品。` : ''}${S.noPrice.length ? `単価が未登録の材料: <b>${S.noPrice.slice(0, 6).map(esc).join('、')}${S.noPrice.length > 6 ? ' ほか' + (S.noPrice.length - 6) : ''}</b> → 該当する請求書を撮影すると登録されます。` : ''}${S.unknown.length ? `材料一覧にない材料: ${S.unknown.slice(0, 4).map(esc).join('、')}${S.unknown.length > 4 ? ' ほか' : ''}。` : ''}${!S.goods.length ? 'レシピの写真かテキストから登録を始めてください。請求書を撮影すると、記載された材料と単価がまとめて登録されます。' : ''}</p>
@@ -3136,6 +3141,7 @@ function renderAll() {
 function renderAllInner() {
   U = (D.words || {}).unit || '個';
   renderToday(); renderIntake(); renderRegClose(); renderCost(); renderHowto(); if (cur === 'label') renderLabel(); else labelStale = true; renderMat(); renderBook(); renderHyg(); renderSales(); renderEv(); renderWs(); renderPost(); renderSet(); applyPlanLocks();
+  if (cur) tidyPage(cur);
   betaAsk(); mlockBar(); if (PK_KEYS) pkBanner(); else if (PK_OK && !window.__pkl) { window.__pkl = 1; pkLoad(); }
   stuckBind(); if (SORT) sortCard(); else if (CF && !window.__sortl) { window.__sortl = 1; sortLoad(); }
   $('shop').textContent = D.shop; if ($('shop2')) { $('shop2').textContent = D.shop; $('date2').textContent = $('date').textContent; }
@@ -3180,11 +3186,76 @@ function show(t, quiet, keep) {
   document.querySelectorAll('nav button[data-t]').forEach(b => b.dataset.t === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   document.querySelectorAll('#side button[data-tab]').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   store.set('tab', t); if (!keep) window.scrollTo(0, 0);
+  tidyPage(t);
   setCrumb(null); renderBar(); hintClear(); if (!quiet) showHints(t);
   const seen = (() => { try { const k = 'shikomi:seen:' + t; if (localStorage.getItem(k)) return true; localStorage.setItem(k, '1'); } catch (e) {} return false; })();
   const busy = (t === 'hyg' && hygMissing().length) || (t === 'book' && unpaid().length);
   if (!quiet && (!seen || busy)) chat({ today: null, cost: '原価の一覧です。行を押すと、その商品の材料と量・作り方が表示されます。', label: '食品表示の案です。色の付いた箇所をご確認ください。', howto: '作り方の画面です。商品を押すと、手順と写真が表示されます。', mat: '材料の単価の画面です。「仮」の単価は、請求書を登録すると置き換わります。', set: '設定の画面です。AIのサイズや文字の大きさを変更できます。', hyg: hygMissing().length ? `本日の未記録の項目が${hygMissing().length}件あります。` : '本日の衛生記録はすべて完了しています。', ws: '卸の納品と請求書の画面です。', sales: '売上と粗利の画面です。精算レシートを撮影すると記録が増えていきます。', post: 'POPやInstagramの文章の作成をお手伝いします。', cal: '予定の画面です。納品・催事・休業日を登録すると、当日の「今日やること」に表示されます。', book: unpaid().length ? `未払いが${unpaid().length}件あります。支払いが完了したら「支払済にする」を押してください。` : '帳簿の画面です。請求書は月ごとに整理しています。' }[t], t === 'cost' ? 'clap' : t === 'label' ? 'point' : null);
 }
+
+// ---------- 画面を短くする(11/30) ----------
+// 長い画面は、上の「区分」ボタンで1つの区分だけを表示する。見出し(h1)ごとにまとまりを作り、区分に入らない見出しは表示したまま
+const PAGE_GROUPS = {
+  label: [['食品表示', ['@top']], ['店頭掲示物', ['店頭掲示物']]],
+  sales: [['入出金', ['@top']], ['原価の差', ['理論と実際の差']], ['コース・セット', ['コース・セット']], ['メニュー分析', ['メニューの分析']]],
+  today: [['今日', ['@top', '~の状況', '今日やること', 'メモ', '連絡事項', 'これからの予定', 'レジ締め']], ['確認・点検', ['点検', '確認待ち・お知らせ']], ['お金・商品', ['入出金', '商品']]],
+  set: [['お店', ['店舗の運用設定', '店舗情報', '仕入先・卸先', 'お知らせ']], ['メンバー', ['ログインと招待', 'メンバー']], ['表示・端末', ['この端末', '見え方']], ['お金・データ', ['振込先一覧', 'データの取り扱い']], ['サポート', ['問い合わせ', '使い方ガイド']]],
+  hyg: [['毎日の記録', ['本日の記録', '体調チェック', '点検表']], ['計画・書類', ['記録する項目', '衛生管理計画', '教育の記録', '月の記録表', '手引書']]],
+  book: [['支払い', ['@top', '自動引き落とし']], ['現金', ['日報']], ['明細・書類', ['カード明細', '官公庁からの書類']], ['仕分け・税理士', ['請求書の仕分け', '科目ごとの合計']]]
+};
+const pgPick = {};
+function pgHeads(sec) { return [...sec.querySelectorAll('h1')].filter(h => !h.closest('.ph') && !h.closest('.card')); }
+const pgLabel = h => { let t = ''; for (const n of h.childNodes) { if (n.nodeType === 3) t += n.textContent; else break; } return (t || h.textContent).trim(); };
+// a の後ろ(a の中は除く)から b の手前まで(b を含む要素は除く)にある、いちばん外側の要素
+function pgBetween(sec, a, aInclusive, b) {
+  const all = [...sec.querySelectorAll('*')], inR = e => {
+    if (a) { if (e === a) { if (!aInclusive) return false; } else { if (a.contains(e) && !aInclusive) return false; if (e.contains(a)) return false; if (!(a.compareDocumentPosition(e) & 4)) return false; } }
+    if (b) { if (e === b || e.contains(b) || !(e.compareDocumentPosition(b) & 4)) return false; }
+    return true;
+  };
+  const ok = new Set(all.filter(e => inR(e) && !e.closest('.pgbar') && !e.querySelector('.pgbar'))); return [...ok].filter(e => !ok.has(e.parentElement));
+}
+function pageGroups(t) {
+  const sec = $('t-' + t); if (!sec) return;
+  sec.querySelectorAll('.pg-off').forEach(e => e.classList.remove('pg-off'));
+  const old = sec.querySelector('.pgbar'); const G = PAGE_GROUPS[t];
+  if (!G) { if (old) old.remove(); return; }
+  const hs = pgHeads(sec), ph = sec.querySelector('.ph');
+  const block = k => { if (k === '@top') return hs.length ? pgBetween(sec, ph || null, false, hs[0]) : null; const i = hs.findIndex(h => k[0] === '~' ? pgLabel(h).includes(k.slice(1)) : pgLabel(h).startsWith(k)); if (i < 0) return null; return pgBetween(sec, hs[i], true, hs[i + 1] || null); };
+  const live = G.map(([name, keys]) => [name, keys.map(block).filter(Boolean)]).filter(([, bl]) => bl.some(es => es.some(e => !e.closest('[hidden]') && !e.hidden)));
+  if (live.length < 2) { if (old) old.remove(); return; }
+  if (!pgPick[t] || !live.some(g => g[0] === pgPick[t])) pgPick[t] = store.get('pg:' + t, live[0][0]); if (!live.some(g => g[0] === pgPick[t])) pgPick[t] = live[0][0];
+  live.forEach(([name, bl]) => bl.forEach(es => es.forEach(e => { e.dataset.pg = name; if (name !== pgPick[t]) e.classList.add('pg-off'); })));
+  const bar = old || document.createElement('div'); bar.className = 'pgbar'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'この画面の区分');
+  bar.innerHTML = live.map(([name]) => `<button type="button" role="tab" aria-selected="${name === pgPick[t]}" data-pg="${esc(name)}">${esc(name)}</button>`).join('');
+  if (!old) (ph ? ph.after(bar) : sec.prepend(bar));
+  bar.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { pgPick[t] = b.dataset.pg; store.set('pg:' + t, pgPick[t]); pageGroups(t); const top = bar.getBoundingClientRect().top + scrollY - 60; if (scrollY > top) window.scrollTo({ top, behavior: 'smooth' }); });
+  // 衛生記録の見出しボタン(この画面の中の移動)は、区分ボタンと役目が重なるので隠す
+  const hj = sec.querySelector('.hy-jump'); if (hj) hj.classList.add('pg-off');
+}
+// 画面の冒頭の説明文は2行までにして、押すと全文
+function foldLeads(t) {
+  const sec = $('t-' + t); if (!sec) return;
+  sec.querySelectorAll('.ph .lead').forEach(p => { if (p.dataset.fold) return; p.dataset.fold = '1'; p.classList.add('fold');
+    requestAnimationFrame(() => { if (p.scrollHeight <= p.clientHeight + 2) { p.classList.remove('fold'); return; }
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'fold-b'; b.textContent = '説明をすべて読む';
+      b.onclick = () => { const o = p.classList.toggle('fold'); b.textContent = o ? '説明をすべて読む' : '説明を閉じる'; }; p.after(b); }); });
+}
+// 別の区分にある場所へ移動するとき(ヒント・点検の「開く」など)は、その区分に切り替えてから移動する
+function pgReveal(el) {
+  const sec = el && el.closest && el.closest('section[id^="t-"]'); if (!sec) return;
+  let n = el; while (n && n !== sec && !(n.dataset && n.dataset.pg)) n = n.parentElement;
+  const t = sec.id.slice(2); if (n && n !== sec && n.dataset.pg && n.dataset.pg !== pgPick[t]) { pgPick[t] = n.dataset.pg; pageGroups(t); }
+}
+if (typeof Element !== 'undefined' && !Element.prototype.__pgSIV) { const siv = Element.prototype.scrollIntoView; Element.prototype.__pgSIV = 1; Element.prototype.scrollIntoView = function () { try { pgReveal(this); } catch (e) {} return siv.apply(this, arguments); }; }
+function tidyPage(t) { try { pgWatch(); pageGroups(t); foldLeads(t); } catch (e) { console.warn('tidy', e); } }
+// 画面の中身があとから書きかわったとき(日報・教育の記録などの読み込み)も、区分の表示をかけ直す
+let pgT = null;
+const pgObs = typeof MutationObserver === 'function' ? new MutationObserver(ms => {
+  if (ms.every(m => (m.target.closest && m.target.closest('.pgbar')) || [...m.addedNodes].every(n => n.nodeType !== 1 || n.classList.contains('pgbar') || n.classList.contains('fold-b')))) return;
+  clearTimeout(pgT); pgT = setTimeout(() => tidyPage(cur), 60);
+}) : null;
+function pgWatch() { if (!pgObs || pgWatch.on) return; pgWatch.on = 1; Object.keys(PAGE_GROUPS).forEach(t => { const sec = $('t-' + t); if (sec) pgObs.observe(sec, { childList: true, subtree: true }); }); }
 // ---------- ふきだしヒント(初めてでも迷わない) ----------
 // 画面ごとに1〜2個。「次へ」で進み、「今後表示しない」で全部止める。設定の「使い方のヒントを再表示」で戻る
 const HINTS = {
@@ -3237,7 +3308,7 @@ function renderSet() {
   const stand = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const homeIcon = `<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${matchMedia('(pointer:coarse)').matches ? 'ホーム画面のアイコン' : 'パソコンのアイコン'}</b>${stand ? '<span class="pill">アイコンから起動しています(追加済み)</span>' : `<button class="btn sm" type="button" id="set-a2hs">${matchMedia('(pointer:coarse)').matches ? 'ホーム画面に追加' : 'パソコンに追加'}</button><span class="k">LINEやブラウザを経由せず、アイコンから開けるようにします</span>`}</div>`;
   $('set-box').innerHTML = '<h1 class="sub">この端末</h1>' + homeIcon + (PK_OK ? '<div class="card" id="pk-set"><b>顔認証・指紋認証のログイン</b><p class="k" style="margin:6px 0 0">読み込んでいます…</p></div>' : '') + (CF ? `<h1 class="sub">使い方ガイド</h1><div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="btn ghost sm" href="/guide/start" target="_blank">初期設定(店主・管理者向け)</a><a class="btn ghost sm" href="/guide/daily" target="_blank">日々の操作(すべての利用者向け)</a><a class="btn ghost sm" href="/guide/faq" target="_blank">よくあるご質問(動画付き)</a><button class="btn ghost sm" type="button" id="hint-again">使い方のヒントを再表示</button></div>` : '') + grp('見え方', 'set', `
-    <div class="set-row"><span>AIのサイズ</span>${seg('csize', [['s', '小'], ['m', '中'], ['l', '大']], store.get('csize', 'm'))}</div>
+    <div class="set-row"><span>AIキャラクターの大きさ</span>${seg('csize', [['s', '小'], ['m', '中'], ['l', '大']], store.get('csize', 'm'))}</div>
     <div class="set-row"><span>文字の大きさ</span>${seg('size', [['normal', '標準'], ['big', '大きめ']], store.get('size', 'normal'))}</div>
     <div class="set-row"><span>画面の色</span>${seg('theme', [['auto', '自動'], ['light', '明るい'], ['dark', '暗い']], store.get('theme', 'auto'))}</div>`) + grp('店舗の運用設定', 'stock', `
     ${SH('stock') ? '' : `<div class="set-row"><span>棚卸<br><span class="k">店舗全体で共通</span></span>${seg('cycle', [['毎月', '毎月'], ['年1回', '年1回']], cyc)}</div>`}
@@ -4128,14 +4199,15 @@ function tagBox() {
     <div class="tg-wrap">
       <div class="tg-pv"><div class="tg-stage" id="tg-stage"></div><p class="k" style="margin:6px 0 0;text-align:center">${esc(p.name)}・実際の大きさ ${tagSize(st).w}×${tagSize(st).h * (tagSize(st).tent ? 2 : 1)}mm(A4に${tagSize(st).per}枚)${hasImg && st.show.photo ? '・写真はドラッグで位置を動かせます' : ''}</p></div>
       <div class="tg-ctl">
+        <details class="tg-dsg" id="tg-design"${TG.dsgOpen ? ' open' : ''}><summary><b>デザインを変える</b> <span class="k">型・色・文字・大きさ・値段の見せ方・載せる項目</span></summary><div class="tg-ctl" style="margin-top:10px">
         <div class="tg-sec"><span class="k">型</span><div class="seg tg-tpls" id="tg-tpl">${tpls.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${st.tpl === v}"><i style="background:${v === 'plain' ? '#fff' : TPL[v].bg};border-color:${v === 'plain' ? '#111' : TPL[v].accent}"></i>${esc(l)}</button>`).join('')}</div></div>
         <div class="tg-sec"><span class="k">アクセントの色(枠・店名・帯)</span><div class="brand-colors" id="tg-acc">${['', '#111111', '#a8322a', '#b5541c', '#8a4b1c', '#c9a45c', '#2f7d6d', '#4f8a2e', '#1d7fb3', '#1f2a44', '#d6577a', '#5a4fcf'].map(v => `<button type="button" class="sw2" data-v="${v}" aria-pressed="${(st.acc || '') === v}" style="background:${v || 'conic-gradient(#a8322a,#2f7d6d,#1d7fb3,#d6577a,#a8322a)'}" title="${v ? v : '型の色のまま'}"></button>`).join('')}<input type="color" id="tg-accc" value="${st.acc || '#a8322a'}" aria-label="ほかの色"></div></div>
         <div class="tg-sec"><span class="k">地の色</span><div class="brand-colors" id="tg-bg">${['', '#ffffff', '#fbf6ea', '#f5ecdc', '#fdeef2', '#eef6e6', '#e6f5fb', '#fff4d6', '#1f2a44', '#18352d', '#2b1d12', '#111111'].map(v => `<button type="button" class="sw2" data-v="${v}" aria-pressed="${(st.bg || '') === v}" style="background:${v || 'conic-gradient(#f5ecdc,#fdeef2,#e6f5fb,#eef6e6,#f5ecdc)'};${v === '#ffffff' ? 'border-color:#ddd' : ''}" title="${v ? v : '型の色のまま'}"></button>`).join('')}<input type="color" id="tg-bgc" value="${st.bg || '#ffffff'}" aria-label="ほかの色"></div></div>
         <div class="tg-sec"><span class="k">文字の大きさ</span><div class="seg" id="tg-fs">${Object.keys(TAG_FS).map(v => opt(v, TAG_FS[v][0], st.fs || 'm')).join('')}</div></div>
         <div class="tg-sec"><span class="k">大きさ</span><div class="seg" id="tg-size">${Object.keys(TAG_SIZES).map(v => opt(v, `${TAG_SIZES[v].label}(A4に${TAG_SIZES[v].per}枚)`, st.size)).join('')}${opt('custom', '自由に決める', st.size)}</div>${st.size === 'custom' ? `<div class="tg-cust"><label>幅<input type="number" id="tg-cw" min="40" max="190" value="${tagSize(st).w}">mm</label><label>高さ<input type="number" id="tg-ch" min="25" max="270" value="${tagSize(st).h}">mm</label><span class="k">幅40〜190mm・高さ25〜270mm</span></div>` : ''}</div>
         <div class="tg-sec"><span class="k">値段の見せ方</span><div class="seg" id="tg-pm">${Object.keys(TAG_PMODES).map(v => opt(v, TAG_PMODES[v], st.pmode)).join('')}</div></div>
-        <div class="tg-sec"><span class="k">載せる項目</span><div class="tg-chk">${TAG_SHOW.map(([v, l]) => `<label><input type="checkbox" data-tgs="${v}"${st.show[v] ? ' checked' : ''}${v === 'qr' && !D.pubUrl ? ' disabled' : ''}>${l}</label>`).join('')}</div>${!D.pubUrl ? '<p class="k" style="margin:4px 0 0">QRコードは、お客様向けのアレルゲン一覧を公開すると使えます。</p>' : ''}</div>
-        ${canEdit ? `<details class="tg-sec" id="tg-edit" open><summary><b>「${esc(p.name)}」の中身</b></summary>
+        <div class="tg-sec"><span class="k">載せる項目</span><div class="tg-chk">${TAG_SHOW.map(([v, l]) => `<label><input type="checkbox" data-tgs="${v}"${st.show[v] ? ' checked' : ''}${v === 'qr' && !D.pubUrl ? ' disabled' : ''}>${l}</label>`).join('')}</div>${!D.pubUrl ? '<p class="k" style="margin:4px 0 0">QRコードは、お客様向けのアレルゲン一覧を公開すると使えます。</p>' : ''}</div></div></details>
+        ${canEdit ? `<details class="tg-sec" id="tg-edit"${TG.dirty || TG.editOpen ? ' open' : ''}><summary><b>「${esc(p.name)}」の中身</b></summary>
           <div class="tg-fl">
             <label>商品説明<input id="tg-desc" maxlength="40" value="${esc(d.desc)}" placeholder="例: 北海道産小豆を炊いたつぶあん"></label>
             <label>英語の商品名<input id="tg-en" maxlength="40" value="${esc(d.en)}" placeholder="例: Strawberry Daifuku"></label>
@@ -4198,6 +4270,8 @@ let tagRedrawing = false;
 function tagRedraw() { if (tagRedrawing) return; const box = $('tg-card'); if (!box || !box.isConnected) return; tagRedrawing = true; try { const h = document.createElement('div'); h.innerHTML = tagBox(); box.replaceWith(h.firstElementChild); bindTag(); } finally { tagRedrawing = false; } }
 function bindTag() {
   if (!$('tg-card')) return;
+  if ($('tg-design')) $('tg-design').ontoggle = () => { TG.dsgOpen = $('tg-design').open; };
+  if ($('tg-edit')) $('tg-edit').ontoggle = () => { TG.editOpen = $('tg-edit').open; };
   tagPreview();
   const st = tagStyle();
   const seg = (id, key) => $(id) && $(id).querySelectorAll('button').forEach(b => b.onclick = () => { st[key] = b.dataset.v; tagSaveStyle(st); });
