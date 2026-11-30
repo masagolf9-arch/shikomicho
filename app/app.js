@@ -3999,6 +3999,7 @@ function printImage(cv, size) {
 // ---------- 値札(プライスカード)をつくる(11/30) ----------
 // お店で1つの型(型・大きさ・値段の見せ方・載せる項目)と、商品ごとの中身(ひとこと・英語名・内容量・日持ち・帯・数で分けた値段・写真の位置)
 const TAG_SIZES = {
+  mini: { label: '小さめ', w: 60, h: 40, per: 18, k: .7, row: true, cols: 3 },
   meishi: { label: '名刺', w: 91, h: 55, per: 10, k: .78, row: true },
   std: { label: '標準', w: 95, h: 64, per: 8, k: 1, row: true },
   big: { label: '大きめ', w: 95, h: 132, per: 4, k: 1.45 },
@@ -4158,8 +4159,8 @@ async function tagPreview() {
   const st = tagStyle(), id = tagImgId(p, TG), src = await tagImgSrc(id);
   stage.innerHTML = `<div class="tg-scale">${tagHtml(p, TG, st, src)}</div>`;
   // 見本を枠の幅に合わせて縮める(1mm = 96/25.4 px)
-  const S = TAG_SIZES[st.size], wpx = S.w * 96 / 25.4, hpx = S.h * (S.tent ? 2 : 1) * 96 / 25.4, sc = Math.min(1.8, (stage.clientWidth || 320) / wpx);
-  const inner = stage.firstChild; inner.style.transform = `scale(${sc})`; inner.style.transformOrigin = '0 0'; stage.style.height = Math.ceil(hpx * sc) + 'px';
+  const S = TAG_SIZES[st.size], wpx = S.w * 96 / 25.4, hpx = S.h * (S.tent ? 2 : 1) * 96 / 25.4, sc = Math.min(1, (stage.clientWidth || 320) / wpx);
+  const inner = stage.firstChild; inner.style.transform = `scale(${sc})`; inner.style.margin = sc < 1 ? '0' : '0 auto'; inner.style.transformOrigin = '0 0'; stage.style.height = Math.ceil(hpx * sc) + 'px';
   // 写真をドラッグで動かす
   stage.querySelectorAll('[data-tgph]').forEach(ph => {
     let dr = null;
@@ -4237,7 +4238,7 @@ async function tagPrint(list) {
   await fontsReady();
   const st = tagStyle(), S = TAG_SIZES[st.size];
   const items = await Promise.all(list.map(async p => { const d = TG && TG.name === p.name ? TG : tagDraft(p); return tagHtml(p, d, st, st.show.photo ? await tagImgSrc(tagImgId(p, d)) : ''); }));
-  openPrint(`<style>@page{size:A4;margin:8mm}.tgs{display:grid;grid-template-columns:repeat(2,${S.w}mm);gap:${S.tent ? 4 : 3}mm;justify-content:center}.tgs>*{break-inside:avoid;page-break-inside:avoid}</style>
+  openPrint(`<style>@page{size:A4;margin:8mm}.tgs{display:grid;grid-template-columns:repeat(${S.cols || 2},${S.w}mm);gap:${S.tent ? 4 : 3}mm;justify-content:center}.tgs>*{break-inside:avoid;page-break-inside:avoid}</style>
     <p class="noprint k" style="margin:0 0 8px">A4に${S.per}枚ずつ並びます。${S.tent ? '点線で山折りにすると、両側から読める立て札になります。' : 'はさみやカッターで切り分けてください。'}印刷の設定で「倍率100%(実際のサイズ)」を選んでください。</p><div class="tgs">${items.join('')}</div>`, { bare: true });
 }
 
