@@ -1113,6 +1113,9 @@ body.pdet-on{overflow:hidden}
 
 /* 11/30 スマホで表が1文字ずつ折れないように */.edu-tbl{min-width:560px}.edu-tbl td,.edu-tbl th{white-space:normal;word-break:normal;overflow-wrap:anywhere;vertical-align:top}.edu-tbl td:nth-child(3){min-width:12em}.edu-tbl td:nth-child(4){min-width:7em}.hd-pt{min-width:420px}.hd-pt td:first-child,.hd-pt th:first-child{min-width:6.5em;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.hd-pt select{max-width:100%}.np-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.np-t .np-add td{min-width:6em}.np-t .np-add td:last-child{min-width:0}.np-t .np-a .btn,.np-t .btn{white-space:nowrap;writing-mode:horizontal-tb}
 /* 11/30 画面を短くする */.pg-off,.pg-more{display:none!important}.msub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin:-2px 0 4px;border-radius:14px;background:color-mix(in srgb,var(--c,var(--accent)) 12%,var(--card));border:1.5px solid color-mix(in srgb,var(--c,var(--accent)) 40%,var(--line));animation:msubIn .18s ease-out}.msub>b{width:100%;font-size:13px;color:var(--ink-2)}.msub button{font:inherit;font-size:15px;font-weight:700;padding:10px 16px;border-radius:12px;border:0;background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:pointer}@keyframes msubIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}#menu button[aria-expanded="true"] .ic{outline:3px solid color-mix(in srgb,var(--c) 45%,transparent);outline-offset:2px}.pgbar{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:0 0 10px;background:var(--bg);scrollbar-width:none}.pgbar::-webkit-scrollbar{display:none}.pgbar button{flex:none;font:inherit;font-size:14px;font-weight:600;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer}.pgbar button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}#updbar>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.lead.fold{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.fold-b{font:inherit;font-size:13px;color:var(--accent);background:none;border:0;padding:2px 0;cursor:pointer;text-decoration:underline}
+
+/* 11/30 タブレット(縦向き 700〜999px): 画面いっぱいに広げ、押す所を大きく。厨房・レジ横で不特定多数が使う前提 */
+@media (min-width:700px) and (max-width:999px){.wrap{max-width:none;padding-inline:28px}nav .in{max-width:none;padding-inline:20px}.sheet .panel{max-width:none}body{font-size:16px}.btn{min-height:48px;padding-inline:20px;font-size:16px}.btn.sm{min-height:42px;font-size:15px}.seg button,.pgbar button,.chip{min-height:42px;font-size:15px;padding-inline:16px}.hc-marks button,.hc-marks>*{min-height:52px;font-size:16px}input,select,textarea{font-size:16px!important;min-height:44px}nav .in>button{min-height:64px;font-size:13px}nav .in>button svg{width:28px;height:28px}.menu{grid-template-columns:repeat(4,1fr)}.menu .ic{width:72px;height:72px;border-radius:18px}.menu .ic svg{width:34px;height:34px}.menu button{font-size:15px}}
 </style>
 <style>
 /* 確認の手間を減らす(11/19): 材料の確認を1枚にまとめた行、点検の行の下に開く入力 */
@@ -1349,6 +1352,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=238"></script>
+<script src="app.js?v=239"></script>
 </body>
 </html>
