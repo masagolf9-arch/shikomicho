@@ -1162,8 +1162,79 @@ const dbmd = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '';
 function renderDocBox() {
   const wrap = $('docbox'); if (!wrap) return;
   if (noMoney()) { wrap.innerHTML = ''; return; }
-  wrap.innerHTML = recurHtml() + cardHtml() + noticeHtml();
-  bindDocBox(wrap);
+  // 12/1 お金の線引き: カード明細・ネットバンキングの明細は伏せる(D.moneyExtra で戻る)
+  wrap.innerHTML = recurHtml() + (D.moneyExtra ? bankHtml() + cardHtml() : '') + noticeHtml();
+  bindDocBox(wrap); if (D.moneyExtra) bindBank(wrap);
+}
+// ---------- ネットバンキングの明細(CSV・12/1) ----------
+// 危険を小さくする決まり: ファイルはこの画面の中だけで読む(送らない・保存しない)。口座番号・残高の列は読まない。
+// 送るのは、照らし合わせて店主が選んだ「どの支払いを・何日に済にするか」だけ。
+function bankHtml() {
+  return `<div class="card db-card"><h2 class="ch">ネットバンキングの明細と照合する</h2>
+    <p class="k" style="margin:0 0 8px">ネットバンキングで書き出した入出金明細のファイル(CSV)を選ぶと、引き落とし・未払いの支払いと照らし合わせて、済にする候補を出します。</p>
+    <p class="k" style="margin:0 0 10px">ファイルはこの画面の中だけで読み、送信も保存もしません。口座番号・残高は読みません。</p>
+    <label class="btn ghost sm" style="display:inline-block">明細のファイルを選ぶ<input type="file" id="bk-file" accept=".csv,text/csv" hidden></label>
+    <div id="bk-out" hidden style="margin-top:10px"></div></div>`;
+}
+function bkCells(line) { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === ',' || c === '\t') { out.push(cur.trim()); cur = ''; } else cur += c; } out.push(cur.trim()); return out; }
+function bkDate(v) {
+  v = String(v || '').replace(/\s/g, '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); let m;
+  if ((m = v.match(/^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})/))) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  if ((m = v.match(/^(\d{4})(\d{2})(\d{2})$/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = v.match(/^(?:R|令和)(\d{1,2})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})/))) return `${2018 + +m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  return '';
+}
+const bkNum = v => { const t = String(v || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,円￥¥\s]/g, ''); return /^-?\d+$/.test(t) ? +t : 0; };
+const bkKana = v => String(v || '').normalize('NFKC').replace(/[\s・\-ー]/g, '').replace(/[ァ-ン]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).toLowerCase();
+// 表の見出しから列を決める。残高・口座番号の列は使わない
+function bkParse(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim()); let h = -1, col = {};
+  for (let i = 0; i < Math.min(lines.length, 30) && h < 0; i++) {
+    const c = bkCells(lines[i]), f = re => c.findIndex(x => re.test(x) && !/残高|口座|番号/.test(x)), g = re => c.findIndex(x => re.test(x) && !/残高|口座|番号|区分/.test(x));
+    const d = f(/日付|取引日|年月日|お取引日|日$/), o = g(/支払|出金|引出|払出|お引出|引落/), n = g(/預.?入|入金|預り|受入/), a = f(/^金額|取引金額|お取引金額/), k = f(/区分|入出金/), m = f(/摘要|内容|お取引内容|取引内容|備考|メモ|依頼人|振込人|お取引先/);
+    if (d >= 0 && (o >= 0 || a >= 0)) { h = i; col = { d, o, n, a, k, m }; }
+  }
+  if (h < 0) return null;
+  return lines.slice(h + 1).map(l => { const c = bkCells(l), date = bkDate(c[col.d]); if (!date) return null;
+    let out = col.o >= 0 ? bkNum(c[col.o]) : 0, inn = col.n >= 0 ? bkNum(c[col.n]) : 0;
+    if (col.o < 0 && col.a >= 0) { const v = bkNum(c[col.a]), kk = col.k >= 0 ? String(c[col.k]) : ''; if (/入|預/.test(kk) || (!kk && v > 0 && false)) inn = Math.abs(v); else if (/出|支|引/.test(kk) || v < 0) out = Math.abs(v); }
+    return { date, out: Math.abs(out), inn: Math.abs(inn), memo: col.m >= 0 ? String(c[col.m] || '').slice(0, 40) : '' }; }).filter(Boolean);
+}
+// 照らし合わせ: 引き落とし(口座振替・今月・未確認)は金額が同じで日付が近いもの。未払いの請求は金額が同じもの(同じ金額が2つ以上なら候補にしない)
+function bkMatch(rows) {
+  const mo = (D.recur || {}).month || '', used = new Set(), cand = [];
+  ((D.recur || {}).items || []).filter(x => x.pay === 'bank' && x.on && !x.paid).forEach(x => {
+    const amt = x.cur != null ? x.cur : x.amount, keys = [x.item, x.match].filter(Boolean).map(bkKana);
+    const hit = rows.map((r, i) => ({ r, i })).filter(({ r, i }) => !used.has(i) && r.out > 0 && r.date.slice(0, 7) === mo && (amt ? r.out === amt : keys.some(k => k.length >= 2 && bkKana(r.memo).includes(k))) && Math.abs(+r.date.slice(8) - x.day) <= 5)[0];
+    if (hit) { used.add(hit.i); cand.push({ kind: 'recur', item: x.item, date: hit.r.date, amt: hit.r.out, memo: hit.r.memo, label: `${x.item}(引き落とし)` }); }
+  });
+  unpaid().forEach(p => {
+    const hits = rows.map((r, i) => ({ r, i })).filter(({ r, i }) => !used.has(i) && r.out > 0 && r.out === p.total);
+    const same = unpaid().filter(q => q.total === p.total).length;
+    if (hits.length === 1 && same === 1) { used.add(hits[0].i); cand.push({ kind: 'pay', row: p.row, date: hits[0].r.date, amt: p.total, memo: hits[0].r.memo, label: `${p.supplier}(${p.month}分)` }); }
+  });
+  return { cand, outN: rows.filter(r => r.out > 0).length };
+}
+function bindBank(w) {
+  const fi = $('bk-file'); if (!fi) return;
+  fi.onchange = async () => {
+    const f = fi.files[0]; fi.value = ''; if (!f) return; const box = $('bk-out'); box.hidden = false;
+    if (f.size > 3 * 1024 * 1024) { box.innerHTML = '<p class="k">ファイルが大きすぎます(3MBまで)。期間を短くして書き出してください。</p>'; return; }
+    const buf = await f.arrayBuffer(); let text = new TextDecoder('utf-8').decode(buf);
+    if (/�/.test(text) || !/[ぁ-んァ-ン一-龥ｱ-ﾝ]/.test(text)) { try { text = new TextDecoder('shift_jis').decode(buf); } catch (e) {} }
+    const rows = bkParse(text);
+    if (!rows || !rows.length) { box.innerHTML = '<p class="k">明細の形を読み取れませんでした。ネットバンキングの「入出金明細」をCSVで書き出したファイルを選んでください。</p>'; return; }
+    const { cand, outN } = bkMatch(rows);
+    if (!cand.length) { box.innerHTML = `<p class="k">出金 ${outN}件を照らし合わせましたが、済にする候補はありませんでした。引き落としは「自動引き落とし」に口座振替で登録したもの、支払いは未払いの請求が対象です。</p>`; return; }
+    box.innerHTML = `<p class="k" style="margin:0 0 6px">出金 ${outN}件のうち、次の${cand.length}件が一致しました。済にするものを選んで確定してください。</p>` +
+      cand.map((c, i) => `<label class="db-row" style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="checkbox" data-bk="${i}" checked><span style="flex:1;min-width:0"><b>${esc(c.label)}</b> ${yen(c.amt)}<span class="k" style="display:block">${dbmd(c.date)} ${esc(c.memo)}</span></span></label>`).join('') +
+      `<div class="ask"><button class="btn" type="button" id="bk-go">選んだものを済にする</button></div>`;
+    $('bk-go').onclick = () => {
+      const pick = cand.filter((c, i) => box.querySelector(`[data-bk="${i}"]`).checked); if (!pick.length) return;
+      box.hidden = true; box.innerHTML = '';
+      setValueX({ field: 'bankmatch', value: { recur: pick.filter(c => c.kind === 'recur').map(c => ({ item: c.item, date: c.date })), pays: pick.filter(c => c.kind === 'pay').map(c => ({ row: c.row, date: c.date })) } });
+    };
+  };
 }
 function recurHtml() {
   const R = D.recur || { items: [] }, its = R.items || [];
@@ -2969,22 +3040,30 @@ function renderJournal() {
   box.innerHTML = `<h1 style="font-size:18px;margin-top:24px">科目ごとの合計(仕訳の案)</h1><div class="chips">${ms.map(m => `<button class="chip" type="button" data-m="${esc(m)}" aria-pressed="${m === sel}">${esc(m.replace('-', '年'))}月</button>`).join('')}</div>
     <div class="card"><table>${keys.map(k => `<tr><td>${k === '要確認' ? '<mark>要確認</mark>' : esc(k)}</td><td class="n">${yen(sums[k])}</td></tr>`).join('')}<tr><td><b>合計</b></td><td class="n"><b>${yen(tot)}</b></td></tr></table>
     <p class="k" style="margin:8px 0 0">科目は案です。「仕入れ」の表で修正するか、「科目」シートに規則を追加すると、次回から自動で分類します</p></div>
-    <div class="card" style="margin-top:12px"><p style="margin:0 0 4px"><b>税理士に渡す(${esc(sel.replace('-', '年'))}月分)</b></p><p class="k" style="margin:0 0 8px">仕入れの明細・支払い・売上・科目ごとの合計を1つにまとめます。印刷してお渡しいただくか、CSV(表計算ソフトや会計ソフトで開ける形式)でお送りください。</p>
+    <div class="card" style="margin-top:12px"><p style="margin:0 0 4px"><b>税理士・会計ソフトに渡す(${esc(sel.replace('-', '年'))}月分)</b></p><p class="k" style="margin:0 0 8px">仕入れの明細・支払い・売上・科目ごとの合計を1つにまとめます。印刷してお渡しいただくか、CSV(表計算ソフトや会計ソフトで開ける形式)でお送りください。</p>
     <div class="ask"><button class="btn" type="button" id="tx-print">印刷・PDFにする</button><button class="btn ghost" type="button" id="tx-csv">CSVで保存</button><button class="btn ghost" type="button" id="tx-acct">会計ソフト用に書き出す</button>${SH('journal') ? '' : '<button class="btn ghost" type="button" id="tx-jcsv">仕訳の案(会計ソフト用CSV)</button>'}</div>${SH('journal') ? '' : '<p class="k" style="margin:8px 0 0">仕訳の案は「日付・借方・貸方・金額・摘要」の形式です。支払いはすべて現金として計上しています。掛け払いや口座引き落としの分は、会計ソフトで修正してください。</p>'}</div>`;
   box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { box.dataset.m = b.dataset.m; renderJournal(); });
   // 会計ソフト向けの書き出し(連携): freee・マネーフォワード・弥生の取り込みの形。売上の税率は選ぶ(持ち帰り・菓子は軽減8%、店内飲食は10%)
-  $('tx-acct').onclick = () => {
+  $('tx-acct').onclick = async () => {
     let rate = '8'; try { rate = localStorage.getItem('shikomi:salesRate') || '8'; } catch (e) {}
+    const x0 = await api({ kind: 'app_export', month: sel }).catch(() => ({})), lk = (x0 && x0.acctLink) || {}, done0 = x0 && x0.exported;
     openSheet(`<h2 style="margin:0 70px 8px 0;font-size:19px">会計ソフト用に書き出す(${esc(sel.replace('-', '年'))}月分)</h2>
       <p class="k">ご利用の会計ソフトの取り込み形式で保存します。会計ソフトの「インポート」から読み込んでください。</p>
       <label class="k" for="ax-fmt">会計ソフト</label><select id="ax-fmt" class="mq-sel" style="max-width:none;width:100%"><option value="freee">freee会計(取引のインポート)</option><option value="mf">マネーフォワード クラウド会計(仕訳帳のインポート)</option><option value="yayoi">弥生会計(仕訳データのインポート)</option></select>
       <label class="k" for="ax-rate" style="display:block;margin-top:10px">売上の消費税率</label><select id="ax-rate" class="mq-sel" style="max-width:none;width:100%"><option value="8"${rate === '8' ? ' selected' : ''}>8%(軽減税率。持ち帰り・菓子・パンなど)</option><option value="10"${rate === '10' ? ' selected' : ''}>10%(店内での飲食など)</option></select>
+      <div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><b style="font-size:14px">二重計上を防ぐための設定</b>
+        <label class="k" style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="ax-bank"${lk.bank ? ' checked' : ''}><span>会計ソフトで銀行口座・クレジットカードを連携している<br>→ 現金払い以外の仕入れを「買掛金」として出力します。会計ソフト側で銀行明細と消し込むことで、経費の二重計上を防げます</span></label>
+        <label class="k" style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="ax-reg"${lk.reg ? ' checked' : ''}><span>会計ソフトでレジ(Airレジ・スマレジなど)を連携している<br>→ 売上はレジ連携で計上されるため、出力しません</span></label>
+        ${done0 ? `<p class="k" style="margin:8px 0 0;color:var(--warn-ink,#a15c00)">この月は ${esc(done0.at.slice(5).replace('-', '/'))} に出力済みです。取り込み済みの場合、再度取り込むと二重計上になります。</p>` : ''}</div>
       <p class="k" style="margin-top:10px">仕入れの科目と税率は、ピタット原価の案のまま出力します。科目が「要確認」のものは仕入高、税率が不明なものは8%として出力し、摘要に「要確認」と記載します。取り込み後、会計ソフトでご確認ください。</p>
       <div class="ask" style="margin-top:12px"><button class="btn" type="button" id="ax-go">保存する</button></div>`);
     $('ax-go').onclick = async () => {
       if (IN_LINE) { chat('LINEの画面からはファイルを保存できません。パソコンまたはスマートフォンのブラウザで開いてください。', 'point'); return; }
       const fmt = $('ax-fmt').value, sr = $('ax-rate').value; try { localStorage.setItem('shikomi:salesRate', sr); } catch (e) {}
-      const r = await api({ kind: 'app_export', month: sel, fmt, salesRate: sr }); if (!r.ok) { toast(r.error || '出力できませんでした', 'ng'); return; }
+      const link = { bank: $('ax-bank').checked, reg: $('ax-reg').checked };
+      let r = await api({ kind: 'app_export', month: sel, fmt, salesRate: sr, link });
+      if (!r.ok && r.again) { if (!confirm(r.error + '\nこのまま出力しますか?')) return; r = await api({ kind: 'app_export', month: sel, fmt, salesRate: sr, link, again: true }); }
+      if (!r.ok) { toast(r.error || '出力できませんでした', 'ng'); return; }
       const bytes = sjisBytes(r.csv.text);
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'text/csv' })); a.download = r.csv.name; document.body.appendChild(a); a.click(); a.remove();
       const w = r.csv.warn || {}; closeSheet();
@@ -3216,7 +3295,7 @@ const PAGE_GROUPS = {
   today: [['今日', ['@top', '~の状況', '今日やること', 'メモ', '連絡事項', 'これからの予定', 'レジ締め']], ['確認・点検', ['点検', '確認待ち・お知らせ']], ['お金・商品', ['入出金', '商品']]],
   set: [['お店', ['店舗の運用設定', '店舗情報', '仕入先・卸先', 'お知らせ']], ['メンバー', ['ログインと招待', 'メンバー']], ['表示・端末', ['この端末', '見え方']], ['お金・データ', ['振込先一覧', 'データの取り扱い']], ['サポート', ['問い合わせ', '使い方ガイド']]],
   hyg: [['毎日の記録', ['本日の記録', '体調チェック', '点検表']], ['計画・書類', ['記録する項目', '衛生管理計画', '教育の記録', '月の記録表', '手引書']]],
-  book: [['支払い', ['@top', '自動引き落とし']], ['現金', ['日報']], ['明細・書類', ['カード明細', '官公庁からの書類']], ['仕分け・税理士', ['請求書の仕分け', '科目ごとの合計']]]
+  book: [['支払い', ['@top', '自動引き落とし']], ['現金', ['日報']], ['明細・書類', ['官公庁からの書類']], ['仕分け・税理士', ['請求書の仕分け', '科目ごとの合計']]]
 };
 const pgPick = {}, pgLive = {};
 function pgHeads(sec) { return [...sec.querySelectorAll('h1')].filter(h => !h.closest('.ph') && !h.closest('.card')); }
@@ -3434,17 +3513,35 @@ $('ct-go').onclick = async () => {
     if (!out.ok) throw new Error(out.error);
     $('ct-text').value = '';
     if (out.sent) { box.innerHTML = '<div class="sup-ans"><p>担当者に送信しました。回答はこの画面とLINEでお知らせします。</p></div>'; loadSup(); return; }
-    box.innerHTML = `<div class="sup-ans"><div class="who">AIの回答</div><p>${esc(out.answer)}</p></div>
-      <p class="k" style="margin:12px 0 8px">${out.needHuman ? 'この内容は担当者の確認が必要な可能性があります。' : '解決しましたか?'}</p>
-      <div class="ask" style="margin:0"><button class="btn ${out.needHuman ? '' : 'ghost'}" type="button" id="sup-h">担当者に問い合わせる</button><button class="btn ${out.needHuman ? 'ghost' : ''}" type="button" id="sup-ok">解決しました</button></div>
-      <div id="sup-note" hidden style="margin-top:8px"><textarea id="sup-note-t" rows="3" maxlength="2000" placeholder="担当者への補足があればご入力ください(任意)" aria-label="担当者への補足"></textarea><div class="ask"><button class="btn" type="button" id="sup-send">担当者に送信</button></div></div>`;
-    $('sup-ok').onclick = async () => { await api({ kind: 'sup_solved', id: out.id }); box.innerHTML = '<div class="sup-ans"><p>ご確認いただきありがとうございます。ほかにもご不明な点があれば、いつでもお問い合わせください。</p></div>'; chat('解決してよかったです', 'heart'); };
-    $('sup-h').onclick = () => { $('sup-note').hidden = false; $('sup-note-t').focus(); };
-    $('sup-send').onclick = async () => {
-      const r = await api({ kind: 'sup_human', id: out.id, text: $('sup-note-t').value.trim() });
-      if (!r.ok) { chat(r.error || '送信できませんでした'); return; }
-      box.innerHTML = '<div class="sup-ans"><p>担当者に送信しました。回答はこの画面とLINEでお知らせします。</p></div>'; chat('担当者に送信しました', 'heart'); loadSup();
+    // 12/1: 解決しなければ、まずAIに再度質問する(2回まで)。担当者へは、AIが「担当へ」と判断したときか、AIで解決しなかったときだけ
+    const thread = [{ who: 'AIの回答', text: out.answer }];
+    const toHuman = () => { box.querySelector('#sup-acts').innerHTML = `<p class="k" style="margin:12px 0 8px">担当者に引き継ぎます。補足があればご入力ください(任意)。</p><textarea id="sup-note-t" rows="3" maxlength="2000" placeholder="例: 試したこと、起きている画面" aria-label="担当者への補足"></textarea><div class="ask"><button class="btn" type="button" id="sup-send">担当者に送信</button></div>`;
+      $('sup-note-t').focus();
+      $('sup-send').onclick = async () => {
+        const r = await api({ kind: 'sup_human', id: out.id, text: $('sup-note-t').value.trim() });
+        if (!r.ok) { chat(r.error || '送信できませんでした'); return; }
+        box.innerHTML = '<div class="sup-ans"><p>担当者に送信しました。回答はこの画面とLINEでお知らせします(土日祝はお休みです)。</p></div>'; chat('担当者に送信しました', 'heart'); loadSup();
+      }; };
+    const draw = (needHuman, last) => {
+      box.innerHTML = thread.map(m => `<div class="sup-ans"${m.mine ? ' style="background:transparent;border:1px dashed var(--line,#ddd)"' : ''}><div class="who">${esc(m.who)}</div><p>${esc(m.text)}</p></div>`).join('<div style="height:8px"></div>') +
+        `<div id="sup-acts"><p class="k" style="margin:12px 0 8px">${needHuman ? 'この内容は、担当者の確認が必要です。' : '解決しましたか?'}</p>
+        <div class="ask" style="margin:0">${needHuman ? '<button class="btn" type="button" id="sup-h">担当者に引き継ぐ</button>' : `<button class="btn" type="button" id="sup-ok">解決しました</button>${last ? '<button class="btn ghost" type="button" id="sup-h">担当者に問い合わせる</button>' : '<button class="btn ghost" type="button" id="sup-no">解決しない</button>'}`}</div>
+        <div id="sup-more" hidden style="margin-top:8px"><textarea id="sup-more-t" rows="3" maxlength="2000" placeholder="状況をご入力ください(例: 手順2で、ボタンが表示されませんでした)" aria-label="解決しなかった内容"></textarea><div class="ask"><button class="btn" type="button" id="sup-more-go">AIに再度質問する</button></div></div></div>`;
+      if ($('sup-ok')) $('sup-ok').onclick = async () => { await api({ kind: 'sup_solved', id: out.id }); box.innerHTML = '<div class="sup-ans"><p>ご確認いただきありがとうございます。ほかにもご不明な点があれば、いつでもお問い合わせください。</p></div>'; chat('解決してよかったです', 'heart'); };
+      if ($('sup-h')) $('sup-h').onclick = toHuman;
+      if ($('sup-no')) $('sup-no').onclick = () => { $('sup-more').hidden = false; $('sup-more-t').focus(); };
+      if ($('sup-more-go')) $('sup-more-go').onclick = async () => {
+        const t = $('sup-more-t').value.trim(); if (!t) { $('sup-more-t').focus(); return; }
+        const b = $('sup-more-go'); b.disabled = true; b.textContent = '確認しています…';
+        const r = await api({ kind: 'sup_more', id: out.id, text: t });
+        if (!r.ok) { b.disabled = false; b.textContent = 'AIに再度質問する'; chat(r.error || '送信できませんでした'); return; }
+        thread.push({ who: 'お問い合わせの続き', text: t, mine: true });
+        if (!r.answer) { draw(true, true); return; }
+        thread.push({ who: 'AIの回答', text: r.answer });
+        draw(!!r.needHuman, !!r.last);
+      };
     };
+    draw(!!out.needHuman, false);
   } catch (e) { box.innerHTML = `<div class="sup-ans"><p>${esc((e && e.message) || '送信できませんでした。通信環境の良い場所で再度お試しください')}</p></div>`; }
   finally { go.disabled = false; }
 };
@@ -3455,13 +3552,13 @@ async function loadSup() {
   let r; try { r = await api({ kind: 'sup_list' }); } catch (e) { return; }
   if (!r || !r.ok) return;
   if (r.hours && $('ct-hours')) $('ct-hours').textContent = r.hours;
-  const ts = r.tickets || [], unread = ts.filter(t => t.status === 'wait').length, bs = $('badge-set');
+  const ts = r.tickets || [], unread = ts.filter(t => t.status === 'wait' && t.mine).length, bs = $('badge-set');
   if (bs) bs.hidden = !unread;
   const box = $('ct-hist'); box.hidden = !ts.length; if (!ts.length) return;
-  box.innerHTML = `<h2 class="ch">これまでのお問い合わせ</h2>` + ts.map(t => { const st = SUP_ST[t.status] || ['', ''];
-    return `<details class="sup-t"${t.status === 'wait' ? ' open' : ''}><summary><span><b>${esc(t.title)}</b><span class="k" style="display:block">${esc(t.cat)}・${new Date(t.created).toLocaleDateString('ja-JP')}</span></span><span class="pill ${st[1]}">${st[0]}</span></summary>
-      ${t.msgs.map(m => `<div class="sup-m ${m.sender === 'ops' ? 'ops' : ''}"><span class="who">${m.sender === 'ops' ? '担当' : m.sender === 'ai' ? 'AI' : 'あなた'}・${new Date(m.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>${esc(m.text)}</div>`).join('')}
-      <div class="ask" style="margin-top:8px"><input id="sup-r-${t.id}" placeholder="${t.status === 'done' ? '続けて聞く' : '返事を書く'}" style="flex:1;min-width:0;width:auto" aria-label="追記する"><button class="btn ghost sm" type="button" data-sup="${t.id}">送る</button></div></details>`; }).join('');
+  box.innerHTML = `<h2 class="ch">これまでのお問い合わせ</h2><p class="k" style="margin:-4px 0 8px">店舗のメンバーのお問い合わせも表示されます。同様の内容は、まずこちらをご確認ください。</p>` + ts.map(t => { const st = t.ai ? [t.status === 'done' ? 'AIで解決' : 'AIが回答', ''] : (SUP_ST[t.status] || ['', '']);
+    return `<details class="sup-t"${t.status === 'wait' && t.mine ? ' open' : ''}><summary><span><b>${esc(t.title)}</b><span class="k" style="display:block">${esc(t.cat)}・${new Date(t.created).toLocaleDateString('ja-JP')}${t.who ? '・' + esc(t.who) + 'さん' : ''}</span></span><span class="pill ${st[1]}">${st[0]}</span></summary>
+      ${t.msgs.map(m => `<div class="sup-m ${m.sender === 'ops' ? 'ops' : ''}"><span class="who">${m.sender === 'ops' ? '担当' : m.sender === 'ai' ? 'AI' : t.mine ? 'あなた' : esc(t.who) + 'さん'}・${new Date(m.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>${esc(m.text)}</div>`).join('')}
+      ${t.mine ? `<div class="ask" style="margin-top:8px"><input id="sup-r-${t.id}" placeholder="${t.status === 'done' ? '続けて聞く' : '返事を書く'}" style="flex:1;min-width:0;width:auto" aria-label="追記する"><button class="btn ghost sm" type="button" data-sup="${t.id}">送る</button></div>` : ''}</details>`; }).join('');
   box.querySelectorAll('[data-sup]').forEach(b => b.onclick = async () => { const i = $('sup-r-' + b.dataset.sup), text = i.value.trim(); if (!text) { i.focus(); return; } b.disabled = true; const x = await api({ kind: 'sup_msg', id: b.dataset.sup, text }); b.disabled = false; if (!x.ok) { chat(x.error || '送信できませんでした'); return; } chat('担当者に送信しました', 'heart'); loadSup(); });
 }
 // ---------- 衛生記録 ----------
@@ -3884,7 +3981,7 @@ function renderCourses() {
     <p class="say">${esc(c.say)}</p>
     <p class="its">${c.items.map(i => `${esc(i.name)}${i.qty !== 1 ? ' ×' + i.qty : ''}${i.cost != null ? ` ${yen(i.cost)}` : ` <span class="ng">(原価未設定)</span>`}`).join(' ・ ')}${c.note ? `<br>${esc(c.note)}` : ''}</p></div>`;
   const e = crsEdit || {};
-  const form = `<div class="crs crs-f" id="crs-form"><div class="row" style="flex-wrap:wrap;gap:8px"><input id="cr-name" placeholder="名前(例: 季節のコース、2時間飲み放題)" value="${esc(e.name || '')}" maxlength="40" style="flex:1 1 200px;min-width:0"><select id="cr-type" aria-label="種類"><option value="course"${e.type !== 'drink' ? ' selected' : ''}>コース・セット</option><option value="drink"${e.type === 'drink' ? ' selected' : ''}>飲み放題</option></select><select id="cr-serve" aria-label="出し方"><option value="eatin"${e.serve !== 'takeout' ? ' selected' : ''}>店内(10%)</option><option value="takeout"${e.serve === 'takeout' ? ' selected' : ''}>持ち帰り(8%)</option></select></div>
+  const form = `<div class="crs crs-f" id="crs-form"><div class="row" style="flex-wrap:wrap;gap:8px"><input id="cr-name" placeholder="名前(例: 季節のコース、焼き菓子の詰め合わせ、2時間飲み放題)" value="${esc(e.name || '')}" maxlength="40" style="flex:1 1 200px;min-width:0"><select id="cr-type" aria-label="種類"><option value="course"${e.type !== 'drink' ? ' selected' : ''}>コース・セット</option><option value="drink"${e.type === 'drink' ? ' selected' : ''}>飲み放題</option></select><select id="cr-serve" aria-label="出し方"><option value="eatin"${e.serve !== 'takeout' ? ' selected' : ''}>店内(10%)</option><option value="takeout"${e.serve === 'takeout' ? ' selected' : ''}>持ち帰り(8%)</option></select></div>
     <div id="cr-rows">${(e.items && e.items.length ? e.items : [{ name: '', qty: 1 }]).map(i => `<div class="rw"><input class="cr-n" list="cr-list" placeholder="料理・ドリンク(商品名)" value="${esc(i.name)}"><input class="cr-q" inputmode="decimal" value="${i.qty || 1}" aria-label="数"><button class="btn ghost sm" type="button" data-cr-del aria-label="この行を削除">✕</button></div>`).join('')}</div>
     <datalist id="cr-list">${goods.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
     <div class="row" style="flex-wrap:wrap;gap:8px;justify-content:flex-start"><button class="btn ghost sm" type="button" id="cr-add">＋ 品目を追加</button><span class="k">現在の売価(税込)</span><input id="cr-price" inputmode="numeric" value="${e.price || ''}" placeholder="例 5000" style="width:7em"><span class="k">目標原価率</span><input id="cr-tgt" inputmode="numeric" value="${e.target || ''}" placeholder="${tgt}" style="width:4em"><span class="k">%</span><span id="cr-cups-w"${e.type === 'drink' ? '' : ' hidden'}><span class="k">1人あたりの平均杯数</span><input id="cr-cups" inputmode="numeric" value="${e.cups || 4}" style="width:4em"></span></div>
@@ -4553,8 +4650,20 @@ function renderChips(quick) {
 }
 const findProd = s => D.products.slice().sort((a, b) => b.name.length - a.name.length).find(p => s.includes(p.name));
 const findMat = s => D.materials.slice().sort((a, b) => b.name.length - a.name.length).find(m => s.includes(m.name));
+// 使い方の候補と答え(AIにつながらないときにも使う)。手順は使い方の案内と同じ内容
+const HOWTO_LOCAL = [
+  { q: '写真の撮り方', k: /写真の撮り方|撮り方|撮影/, open: 'today', label: 'ホーム', a: '写真は、画面の「撮影」またはLINEで送信します。\n1. 明るい場所で、書類の真上から1枚ずつ撮影します\n2. 影や指が入らないようにし、文字が大きく写るよう近づけます\n3. 読み取った内容を確認し、「はい」で記録します\n間違って入ったものは、30日以内なら「取り消す」で戻せます。' },
+  { q: '原価の見方', k: /原価の見方|原価を見|原価はどこ/, open: 'cost', label: '原価', money: true, a: '商品ごとの1個の原価は「原価」の画面で見られます。\n1. 「原価」を開きます\n2. 商品を選ぶと、1個の原価と原価率が出ます\n3. 「単価が未登録の材料」があると原価が低く出るので、材料の値段を入れてください\n1個の重さか個数を入れると、1個の原価が出ます。' },
+  { q: '食品表示・ラベル', k: /食品表示・ラベル|裏表示|ラベルの|食品表示の/, open: 'label', label: '食品表示', a: '原材料名・アレルゲン・栄養成分は「食品表示」の画面にあります。\n1. 「食品表示」を開きます\n2. 商品を選ぶと、表示の案が出ます\n3. 「ラベルを印刷」から印刷できます\n表示の最終確認は、お店で行ってください。' },
+  { q: '衛生記録のつけ方', k: /衛生記録のつけ方|衛生の記録|温度の記録/, open: 'hyg', label: '衛生', a: '衛生記録は「衛生」の画面か、LINEでつけます。\n1. 「衛生」を開き、朝(冷蔵・冷凍)、体調チェック、夕・片付けをつけます\n2. LINEなら「冷蔵 3 冷凍 -18」「体調OK」「掃除OK」と送るだけです\n3. 目安を外れたら、した対応を残します\n月の記録表は印刷できます。' },
+  { q: '請求書と支払い', k: /請求書と支払い|支払いの期限|帳簿の/, open: 'book', label: '帳簿', money: true, a: '仕入れの請求書と支払いの期限は「帳簿」の画面にあります。\n1. 請求書を撮ると、仕入れと支払いの予定に入ります\n2. 期限が近いと、ホームとお知らせに出ます\n3. 払ったら「〇〇に払った」と送るか、帳簿で済にします' },
+];
 async function answer(s) {
   s = s.replace(/\s+/g, ' ').trim(); let m;
+  // 12/1: 使い方は、まず候補を選んでもらい、選んだものに手順で答える(すぐにガイドへ飛ばさない)
+  const HOW = HOWTO_LOCAL.find(h => h.k.test(s));
+  if (HOW) return [HOW.a.replace(/\n/g, '<br>') + `<br><button class="btn ghost sm" type="button" data-open="${HOW.open}">「${HOW.label}」を開く</button>`, 'point', false, ['ほかの内容を質問する']];
+  if (!findProd(s) && !findMat(s) && /使い方|つかいかた|わから|分から|どこ|どうやって|できない|教えて|はじめ|初めて|何から|困っ|ほかの内容を質問する/.test(s)) return ['どの内容についてのご質問ですか。以下からお選びください。', 'point', false, HOWTO_LOCAL.filter(h => !h.money || !noMoney()).map(h => h.q)];
   const p = findProd(s);
   if (p && (m = s.match(/(\d+(?:\.\d+)?)\s*(g|ｇ|グラム)/))) { await setValue(p.name, 'pw', +m[1]); const q = D.products.find(x => x.name === p.name); return [`記録しました。${esc(p.name)}は1個${m[1]}g、約${q.pieces}個、1個 <b>${yen1(q.per_piece)}</b> です。`, 'heart']; }
   if (p && (m = s.match(/(\d+)\s*円/))) { await setValue(p.name, 'price', +m[1]); const q = D.products.find(x => x.name === p.name); return [`記録しました。${esc(p.name)}は${m[1]}円。` + (q.per_piece != null ? `原価率は <b>${Math.round(q.per_piece / q.price * 100)}%</b> です。` : '1個の重さを入力すると、原価率も算出します。'), 'heart']; }
@@ -4579,7 +4688,7 @@ async function answer(s) {
   if (mt) return [`「${esc(mt.name)}」は <b>${esc(mt.display)}</b> として扱っています。` + (mt.ppg ? ` ${Math.round(mt.ppg * 1000).toLocaleString()}円/kg(${mt.ok ? '請求書' : '仮'})。` : '') + (mt.allergens.length ? ` アレルゲン:${mt.allergens.map(esc).join('・')}。` : '') + (mt.note ? `\n${esc(mt.note)}` : ''), 'think'];
   if (/確認|待ち|やること/.test(s)) { const n = notices().length; return [n ? `確認待ちは${n}件です。ホームの画面にまとめています。` : '確認待ちはありません。', 'greet']; }
   if (/ありがと|助か/.test(s)) return ['どういたしまして。', 'heart'];
-  return ['申し訳ありません。この内容にはまだお答えできません。\nお答えできるのは、原価・食品表示・アレルゲン・値上がり・先月の仕入れ・材料名です。\n「〇〇は1個40g」「〇〇は250円」と入力していただくと記録します。', 'think'];
+  return ['申し訳ありません。この内容にはお答えできませんでした。以下からお選びください。', 'think', true];
 }
 // キャラとの会話は表の側(AI)で。つながらないときだけ、この画面の中の簡単な答えに切り替える
 let asking = false;
@@ -4598,7 +4707,12 @@ async function ask(s) {
     if (out.data) { D = out.data; renderAll(); }
     renderChips(out.quick);
   } catch (e) {
-    wait.remove(); const [a, role] = await answer(s); botSay(a, role);
+    // つながらないときは画面の中の簡単な答え。デモ・上限などで断られたときは、その理由を出す
+    wait.remove(); const [a, role, generic, opts] = await answer(s);
+    const why = e && e.message && e.message !== 'ng' && !/fetch|network|Failed|Load failed/i.test(e.message) ? e.message : '';
+    botSay(generic && why ? esc(why) : a, role);
+    if (opts) renderChips(opts);
+    else if (generic) renderChips(noMoney() ? ['使い方が分からない', '本日の衛生記録で未記録のものは?'] : ['使い方が分からない', '値上がりした材料は?', '先月の仕入れは?', '未払いの支払いは?']);
   } finally { asking = false; }
 }
 // 返事の [[open:〜]] を「〇〇を開く」ボタンにする
