@@ -3847,24 +3847,94 @@ if ($('sb-check')) {
     D = r.data; renderAll(); $('sb-text').value = ''; sbFile = null; sbReports = null; $('sb-fname').textContent = ''; $('sb-go').hidden = true; $('sb-out').innerHTML = `<p style="margin:8px 0 0">${esc(r.msg)}</p>`; toast('売上を取り込みました。', 'ok');
   };
 }
-// メニューの分析(看板・見直し・販売方法の工夫・販売中止の候補)
-let menuMo = null;
+// メニューの分析(12/2 作り直し): 一般的な商品分析の手順に合わせる
+// ①ABC分析(粗利・売上・販売数の累計構成比 70%/90%でA・B・C、パレート図) ②クロスABC(売上ランク×粗利ランク)
+// ③メニューエンジニアリング(販売数×1個の粗利の4つの組) ④値上げの試し計算。期間は「この月」か「3か月」(AIは使わない)
+let menuMo = null, maBasis = 'profit', maSpan = 1, maCat = '';
+const maCatOf = n => { const p = (D.products || []).find(x => x.name === n); return (p && p.cat) || ''; };
+function maAgg(mm, mos) {
+  const by = {}; mos.forEach(m => (mm[m].items || []).forEach(i => { if (maCat && (maCat === '-' ? maCatOf(i.name) : maCatOf(i.name) !== maCat)) return; const x = by[i.name] = by[i.name] || { name: i.name, qty: 0, salesEx: 0, profit: 0 }; x.qty += i.qty; x.salesEx += i.salesEx; x.profit += i.profit; }));
+  const items = Object.values(by).filter(i => i.qty > 0); if (!items.length) return { items: [] };
+  items.forEach(i => { i.unitMargin = Math.round(i.profit / i.qty * 10) / 10; i.rate = i.salesEx > 0 ? Math.round((i.salesEx - i.profit) / i.salesEx * 1000) / 10 : null; });
+  const tq = items.reduce((a, i) => a + i.qty, 0), popLine = Math.round(0.7 * tq / items.length * 10) / 10, marginLine = Math.round(items.reduce((a, i) => a + i.unitMargin * i.qty, 0) / tq * 10) / 10;
+  items.forEach(i => { const hp = i.qty >= popLine, hm = i.unitMargin >= marginLine; i.quad = hp && hm ? 'star' : hp ? 'plow' : hm ? 'puzzle' : 'dog'; });
+  return { items, popLine, marginLine, profit: items.reduce((a, i) => a + i.profit, 0), salesEx: items.reduce((a, i) => a + i.salesEx, 0), qty: tq };
+}
+const MA_B = { profit: ['粗利', i => i.profit, '円'], sales: ['売上', i => i.salesEx, '円'], qty: ['販売数', i => i.qty, ''] };
+function maRank(items, key) {   // 大きい順に並べ、累計構成比 70%まで A、90%まで B、残り C(最初の1品は必ず A)
+  const f = MA_B[key][1], tot = items.reduce((a, i) => a + Math.max(0, f(i)), 0) || 1; let cum = 0;
+  return items.slice().sort((a, b) => f(b) - f(a)).map((i, k) => { const v = Math.max(0, f(i)), sh = v / tot * 100, before = cum; cum += sh; return { i, v, sh, cum, rank: k === 0 || before < 70 ? 'A' : before < 90 ? 'B' : 'C' }; });
+}
 function renderMenuA() {
   const box = $('menu-box'); if (!box) return;
   const mm = D.menu || {}, ms = Object.keys(mm).sort().reverse().filter(k => (mm[k].items || []).length || (mm[k].missing || []).length);
   if (noMoney()) { box.innerHTML = ''; return; }
   if (!ms.length) { box.innerHTML = `<div class="card"><p style="margin:0"><b>品目別の売上はまだありません</b></p><p class="k" style="margin:8px 0 0">品目ごとの数量が印字された精算レシートを撮影するか、卸の納品を記録すると、ここに表示されます。部門の合計(例: 和菓子 ○○円)のみのレシートでは、品目別に分けられません。</p></div>`; return; }
-  const sel = ms.includes(menuMo) ? menuMo : ms[0], o = mm[sel], Q = { star: ['看板', '販売数・粗利ともに高い', '現状維持。欠品に注意'], plow: ['見直し', '販売数は多いが、粗利が低い', '値上げ、または原価の見直し'], puzzle: ['販売方法の工夫', '粗利は高いが、販売数が少ない', '陳列・おすすめ・試食で販売を促進'], dog: ['販売中止の候補', '販売数・粗利ともに低い', '商品の入れ替え、または製造数の削減'] };
-  const by = k => (o.items || []).filter(i => i.quad === k);
-  box.innerHTML = `${ms.length > 1 ? `<div class="chips" style="margin-bottom:8px">${ms.map(m => `<button class="chip" type="button" data-mm="${m}" aria-pressed="${m === sel}">${m.replace('-', '年')}月</button>`).join('')}</div>` : ''}
-    ${(o.notes || []).length || o.partial ? `<div class="card ma-notes"><h2 class="ch">${+sel.slice(5)}月の見通し</h2><ul>${o.notes.map(n => `<li class="${n.k}">${esc(n.t)}</li>`).join('')}</ul>${o.prev ? `<p class="k" style="margin:8px 0 0">比較月: ${+o.prev.slice(5)}月</p>` : o.partial ? '<p class="k" style="margin:8px 0 0">今月は集計中のため、前月との比較は月末後に表示します。</p>' : ''}</div>` : ''}
-    ${(o.items || []).length ? maChart(o, U) + maSim(o, U) : ''}
-    ${(o.items || []).length ? `<div class="mq">${['star', 'plow', 'puzzle', 'dog'].map(k => `<div class="${k}"><b>${Q[k][0]}</b><span class="k">${Q[k][1]} → ${Q[k][2]}</span>${by(k).length ? `<ul>${by(k).map(i => `<li>${esc(i.name)} <span class="k" style="display:inline">${i.qty}${U} · 1${U} ${i.unitMargin.toLocaleString('ja-JP')}円</span></li>`).join('')}</ul>` : '<span class="k">なし</span>'}</div>`).join('')}</div>
-    <div class="card" style="margin-top:12px"><div class="scroll"><table><tr><th style="text-align:left">商品</th><th>売れた数</th><th>売上(税抜)</th><th>1${U}の粗利</th><th>原価率</th><th>粗利計</th><th>前の月</th></tr>${o.items.map(i => `<tr><td style="text-align:left">${esc(i.name)}</td><td class="n">${i.qty}</td><td class="n">${yen(i.salesEx)}</td><td class="n">${i.unitMargin.toLocaleString('ja-JP')}円</td><td class="n">${i.rate != null ? i.rate + '%' : '-'}</td><td class="n"><b>${yen(i.profit)}</b></td><td class="n">${i.prevQty != null ? (i.qty >= i.prevQty ? '<span class="upx">+' : '<span class="dnx">') + (i.qty - i.prevQty) + U + '</span>' : '<span class="k">-</span>'}</td></tr>`).join('')}</table></div>
-    <p class="k" style="margin:8px 0 0">粗利は、税抜の売上から材料費のみを差し引いた額です(人件費・光熱費は含みません)。分類の基準: 販売数 ${o.popLine}${U}以上を「販売数が多い」、1${U}の粗利 ${o.marginLine}円以上を「粗利が高い」とします(この月の平均から算出)。</p></div>` : ''}
-    ${(o.missing || []).length ? `<p class="k" style="margin:8px 0 0">原価が未算出のため分類できない商品: ${o.missing.map(esc).join('、')}(1個の重さ、または1仕込みで取れる個数を入力すると分類されます)</p>` : ''}`;
+  const early = ms.length > 1 && mm[ms[0]].partial && new Date().getDate() <= 10, sel = ms.includes(menuMo) ? menuMo : early ? ms[1] : ms[0], om = mm[sel];
+  const span = ms.slice(ms.indexOf(sel), ms.indexOf(sel) + 3), three = maSpan === 3 && span.length > 1;
+  const allN = new Set(); (three ? span : [sel]).forEach(m => (mm[m].items || []).forEach(i => allN.add(i.name)));
+  const cats = [...new Set([...allN].map(maCatOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja')), noCat = [...allN].some(n => !maCatOf(n));
+  if (maCat && !(maCat === '-' ? noCat && cats.length : cats.includes(maCat))) maCat = '';
+  const mos = three ? span : [sel], o = maAgg(mm, mos), mLbl = m => +m.slice(5) + '月';
+  const pLbl = (three ? `${mLbl(mos[mos.length - 1])}〜${mLbl(mos[0])}(${mos.length}か月)` : mLbl(sel)) + (maCat ? '・' + (maCat === '-' ? '分類なし' : maCat) : '');
+  const head = `${ms.length > 1 ? `<div class="chips" style="margin-bottom:8px">${ms.map(m => `<button class="chip" type="button" data-mm="${m}" aria-pressed="${m === sel}">${m.replace('-', '年')}月</button>`).join('')}</div>` : ''}
+    <div class="row ma-ctl" style="flex-wrap:wrap;gap:8px;margin-bottom:4px"><span class="k">集計期間</span><div class="seg" id="ma-span"><button type="button" data-s="1" aria-pressed="${!three}">${mLbl(sel)}のみ</button><button type="button" data-s="3" aria-pressed="${three}"${span.length > 1 ? '' : ' disabled'}>${mLbl(sel)}までの3か月</button></div></div>
+    ${cats.length ? `<div class="row ma-ctl" style="flex-wrap:wrap;gap:8px;margin-bottom:4px"><span class="k">分類</span><div class="chips" id="ma-cat"><button class="chip" type="button" data-c="" aria-pressed="${!maCat}">すべて</button>${cats.map(c => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${maCat === c}">${esc(c)}</button>`).join('')}${noCat ? `<button class="chip" type="button" data-c="-" aria-pressed="${maCat === '-'}">分類なし</button>` : ''}</div></div>` : ''}`;
+  if (!o.items.length) { box.innerHTML = head + `<p class="k">この期間は、原価が算出できた商品の売上がありません。</p>`; maBind(box); return; }
+  box.innerHTML = head
+    + (!three && !maCat && ((om.notes || []).length || om.partial) ? `<div class="card ma-notes"><h2 class="ch">${mLbl(sel)}の見通し</h2><ul>${(om.notes || []).map(n => `<li class="${n.k}">${esc(n.t)}</li>`).join('')}</ul>${om.prev ? `<p class="k" style="margin:8px 0 0">比較月: ${mLbl(om.prev)}</p>` : om.partial ? '<p class="k" style="margin:8px 0 0">今月は集計中のため、前月との比較は月末後に表示します。</p>' : ''}</div>` : '')
+    + maAbc(o, pLbl) + maCross(o) + maChart(o, U) + maQuads(o) + maSim(o, U)
+    + ((om.missing || []).length ? `<p class="k" style="margin:8px 0 0">原価が未算出のため集計に入っていない商品: ${om.missing.map(esc).join('、')}(1個の重さ、または1仕込みで取れる個数を入力すると集計されます)</p>` : '');
+  maBind(box); bindMaSim(box, o, U);
+}
+function maBind(box) {
   box.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { menuMo = b.dataset.mm; renderMenuA(); });
-  bindMaSim(box, o, U);
+  box.querySelectorAll('#ma-span [data-s]').forEach(b => b.onclick = () => { maSpan = +b.dataset.s; renderMenuA(); });
+  box.querySelectorAll('#ma-cat [data-c]').forEach(b => b.onclick = () => { maCat = b.dataset.c; renderMenuA(); });
+  box.querySelectorAll('#ma-basis [data-b]').forEach(b => b.onclick = () => { maBasis = b.dataset.b; renderMenuA(); });
+}
+// ① ABC分析: 集計表とパレート図
+function maAbc(o, pLbl) {
+  const B = MA_B[maBasis], rk = maRank(o.items, maBasis), nf = v => Math.round(v).toLocaleString('ja-JP');
+  const cnt = r => rk.filter(x => x.rank === r), shOf = r => cnt(r).reduce((a, x) => a + x.sh, 0);
+  const RC = { A: '#2f6fb3', B: '#7fa6d1', C: '#b9c2cc' };
+  const W = 640, H = 290, L = 56, R = 44, T = 16, Bm = 78, pw = W - L - R, ph = H - T - Bm, n = rk.length, bw = pw / n;
+  const mx = Math.max(...rk.map(x => x.v)) || 1, Yv = v => T + ph - v / mx * ph, Yp = p => T + ph - p / 100 * ph;
+  const svg = `<div class="scroll"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:${Math.max(420, n * 34)}px;height:auto;display:block" role="img" aria-label="パレート図(${B[0]}の大きい順と累計構成比)">
+    ${[0, 25, 50, 75, 100].map(p => `<line x1="${L}" x2="${L + pw}" y1="${Yp(p)}" y2="${Yp(p)}" stroke="var(--line,#e5e5e5)"></line><text x="${L + pw + 6}" y="${Yp(p) + 4}" font-size="11" fill="var(--sub,#777)">${p}%</text>`).join('')}
+    ${[0, 0.5, 1].map(f => `<text x="${L - 6}" y="${Yv(mx * f) + 4}" text-anchor="end" font-size="11" fill="var(--sub,#777)">${nf(mx * f)}</text>`).join('')}
+    ${[70, 90].map(p => `<line x1="${L}" x2="${L + pw}" y1="${Yp(p)}" y2="${Yp(p)}" stroke="#c0392b" stroke-dasharray="5 4" opacity="0.6"></line><text x="${L + 4}" y="${Yp(p) - 4}" font-size="11" fill="#c0392b">${p}%</text>`).join('')}
+    ${rk.map((x, k) => `<rect x="${L + k * bw + bw * 0.15}" y="${Yv(x.v)}" width="${bw * 0.7}" height="${T + ph - Yv(x.v)}" fill="${RC[x.rank]}"><title>${esc(x.i.name)}: ${B[0]} ${nf(x.v)}${B[2]}・構成比 ${x.sh.toFixed(1)}%・累計 ${x.cum.toFixed(1)}%</title></rect><text transform="translate(${L + k * bw + bw / 2},${T + ph + 12}) rotate(-40)" text-anchor="end" font-size="11" fill="var(--ink,#333)">${esc(x.i.name.length > 8 ? x.i.name.slice(0, 8) + '…' : x.i.name)}</text>`).join('')}
+    <polyline points="${rk.map((x, k) => (L + k * bw + bw / 2) + ',' + Yp(x.cum)).join(' ')}" fill="none" stroke="#c47a12" stroke-width="2"></polyline>
+    ${rk.map((x, k) => `<circle cx="${L + k * bw + bw / 2}" cy="${Yp(x.cum)}" r="3" fill="#c47a12"></circle>`).join('')}
+    <line x1="${L}" x2="${L + pw}" y1="${T + ph}" y2="${T + ph}" stroke="#8a8f94"></line>
+    </svg></div>
+    <div class="ma-leg k"><span><i style="background:${RC.A}"></i>A</span><span><i style="background:${RC.B}"></i>B</span><span><i style="background:${RC.C}"></i>C</span><span><i class="ln"></i>累計構成比</span></div>`;
+  const tot = B[1]({ profit: o.profit, salesEx: o.salesEx, qty: o.qty });
+  return `<div class="card ma-abc" style="margin-top:12px"><div class="row" style="flex-wrap:wrap;gap:8px"><h2 class="ch">ABC分析</h2><div class="seg" id="ma-basis">${Object.keys(MA_B).map(k => `<button type="button" data-b="${k}" aria-pressed="${k === maBasis}">${MA_B[k][0]}</button>`).join('')}</div></div>
+    <p class="k" style="margin:4px 0 8px">${esc(pLbl)}・${B[0]}の合計 ${nf(tot)}${B[2] || U}・${n}品</p>
+    <div class="mn-sum ma-rk">${['A', 'B', 'C'].map(r => `<div class="r${r}"><b>${r} ${cnt(r).length}品</b><span>${B[0]}の${shOf(r).toFixed(0)}%</span></div>`).join('')}</div>
+    ${svg}
+    <div class="scroll" style="margin-top:8px"><table class="ma-t"><tr><th>順位</th><th style="text-align:left">商品</th><th>ランク</th><th>販売数</th><th>売上(税抜)</th><th>粗利</th><th>原価率</th><th>構成比</th><th>累計</th></tr>
+    ${rk.map((x, k) => `<tr><td class="n">${k + 1}</td><td style="text-align:left">${esc(x.i.name)}</td><td><span class="rk r${x.rank}">${x.rank}</span></td><td class="n">${x.i.qty}${U}</td><td class="n">${yen(x.i.salesEx)}</td><td class="n"><b>${yen(x.i.profit)}</b></td><td class="n">${x.i.rate != null ? x.i.rate + '%' : '-'}</td><td class="n">${x.sh.toFixed(1)}%</td><td class="n">${x.cum.toFixed(1)}%</td></tr>`).join('')}</table></div>
+    <div class="ma-do"><p><span class="rk rA">A</span><b>主力</b> 品切れを防ぎ、品質を保つ。原価率が高ければ、価格かレシピを先に見直す</p><p><span class="rk rB">B</span><b>育成</b> おすすめ・陳列・季節に合わせた工夫で、Aに引き上げる</p><p><span class="rk rC">C</span><b>整理の候補</b> 作る数を減らすか入れ替えを検討。常連の方向けや季節品は一律に外さない</p></div>
+    <p class="k" style="margin:6px 0 0">${B[0]}の大きい順に並べ、累計構成比が70%までをA、90%までをB、残りをCとしています。粗利は、税抜の売上から材料費のみを差し引いた額です(人件費・光熱費は含みません)。${maCat ? '' : '料理とドリンクのように単価や利益の出方が違う商品は、上の「分類」で分けて見ると比べやすくなります(分類は原価の画面で商品ごとに設定できます)。'}</p></div>`;
+}
+// ② クロスABC: 売上のランク × 粗利のランク
+function maCross(o) {
+  if (o.items.length < 3) return '';
+  const rs = {}, rp = {}; maRank(o.items, 'sales').forEach(x => rs[x.i.name] = x.rank); maRank(o.items, 'profit').forEach(x => rp[x.i.name] = x.rank);
+  const cell = (s, p) => o.items.filter(i => rs[i.name] === s && rp[i.name] === p).sort((a, b) => b.profit - a.profit);
+  const M = { AA: '主力。最優先で守る', AC: '売れるが利益が薄い。価格・原価の見直し', CA: '利益は厚いが売上が小さい。おすすめを強める', CC: '入れ替え・作る数の削減の候補' };
+  return `<div class="card ma-cross" style="margin-top:12px"><h2 class="ch">クロスABC分析</h2><p class="k" style="margin:4px 0 8px">売上のランク(縦)と粗利のランク(横)を掛け合わせて、売上と利益の両方から位置づけを見ます。</p>
+    <div class="scroll"><table class="cx-t"><tr><th></th>${['A', 'B', 'C'].map(p => `<th>粗利 ${p}</th>`).join('')}</tr>
+    ${['A', 'B', 'C'].map(s => `<tr><th>売上 ${s}</th>${['A', 'B', 'C'].map(p => { const c = cell(s, p), m = M[s + p]; return `<td class="cx cx-${s}${p}">${c.length ? c.map(i => `<div>${esc(i.name)}</div>`).join('') : '<span class="k">-</span>'}${m ? `<small>${m}</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div></div>`;
+}
+// ③ メニューエンジニアリングの4つの組の一覧
+function maQuads(o) {
+  const Q = { star: ['看板', '販売数・粗利ともに高い', '現状維持。欠品に注意'], plow: ['見直し', '販売数は多いが、粗利が低い', '値上げ、または原価の見直し'], puzzle: ['販売方法の工夫', '粗利は高いが、販売数が少ない', '陳列・おすすめ・試食で販売を促進'], dog: ['販売中止の候補', '販売数・粗利ともに低い', '商品の入れ替え、または製造数の削減'] };
+  const by = k => o.items.filter(i => i.quad === k);
+  return `<div class="mq">${['star', 'plow', 'puzzle', 'dog'].map(k => `<div class="${k}"><b>${Q[k][0]}</b><span class="k">${Q[k][1]} → ${Q[k][2]}</span>${by(k).length ? `<ul>${by(k).map(i => `<li>${esc(i.name)} <span class="k" style="display:inline">${i.qty}${U} · 1${U} ${i.unitMargin.toLocaleString('ja-JP')}円</span></li>`).join('')}</ul>` : '<span class="k">なし</span>'}</div>`).join('')}</div>`;
 }
 // 12/2 メニュー分析を「分析らしく」: 4つの組を散らばりのグラフで見せる(横=売れた数、縦=1個の粗利)
 function maChart(o, U) {
@@ -3879,7 +3949,7 @@ function maChart(o, U) {
   const zones = [['puzzle', L, T, px - L, py - T, '販売方法の工夫'], ['star', px, T, L + pw - px, py - T, '看板'], ['dog', L, py, px - L, T + ph - py, '販売中止の候補'], ['plow', px, py, L + pw - px, T + ph - py, '見直し']];
   const ticks = n => { const st = (y1 - y0) / n; return Array.from({ length: n + 1 }, (_, k) => y0 + st * k); };
   const sorted = its.slice().sort((a, b) => b.profit - a.profit);
-  return `<div class="card ma-chart" style="margin-top:12px"><div class="row"><h2 class="ch">売れた数と粗利の分布</h2><span class="k">点の大きさ = 粗利計</span></div>
+  return `<div class="card ma-chart" style="margin-top:12px"><div class="row"><h2 class="ch">メニューエンジニアリング</h2><span class="k">販売数 × 1個の粗利・点の大きさ = 粗利計</span></div>
     <div class="scroll"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:480px;height:auto;display:block" role="img" aria-label="商品ごとの売れた数と1${U}の粗利の分布">
     ${zones.map(z => `<rect x="${z[1]}" y="${z[2]}" width="${Math.max(0, z[3])}" height="${Math.max(0, z[4])}" fill="${C[z[0]]}" opacity="0.07"></rect><text x="${z[0] === 'puzzle' || z[0] === 'dog' ? z[1] + 8 : z[1] + z[3] - 8}" y="${z[0] === 'puzzle' || z[0] === 'star' ? z[2] + 16 : z[2] + z[4] - 8}" text-anchor="${z[0] === 'puzzle' || z[0] === 'dog' ? 'start' : 'end'}" font-size="12" font-weight="700" fill="${C[z[0]]}">${z[5]}</text>`).join('')}
     ${ticks(4).map(v => `<line x1="${L}" x2="${L + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line,#e5e5e5)" stroke-width="1"></line><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--sub,#777)">${Math.round(v).toLocaleString('ja-JP')}</text>`).join('')}
@@ -3891,7 +3961,7 @@ function maChart(o, U) {
     ${[0, mxQ / 2, mxQ].map(q => `<text x="${X(q)}" y="${T + ph + 16}" text-anchor="middle" font-size="11" fill="var(--sub,#777)">${Math.round(q)}</text>`).join('')}
     ${sorted.map(i => { const r = 5 + Math.min(13, Math.sqrt(Math.max(0, i.profit)) / 12); return `<g><circle cx="${X(i.qty)}" cy="${Y(i.unitMargin)}" r="${r}" fill="${C[i.quad]}" fill-opacity="0.78" stroke="#fff" stroke-width="1.5"><title>${esc(i.name)}: ${i.qty}${U}・1${U} ${i.unitMargin.toLocaleString('ja-JP')}円・粗利計 ${i.profit.toLocaleString('ja-JP')}円</title></circle><text x="${X(i.qty) + r + 3}" y="${Y(i.unitMargin) + 4}" font-size="11" fill="var(--ink,#333)">${esc(i.name.length > 9 ? i.name.slice(0, 9) + '…' : i.name)}</text></g>`; }).join('')}
     </svg></div>
-    <p class="k" style="margin:6px 0 0">点線は、この月の平均(売れた数 ${o.popLine}${U}・1${U}の粗利 ${o.marginLine}円)。右上ほど、よく売れて利益の大きい商品です。点に触れると数字が出ます。</p></div>`;
+    <p class="k" style="margin:6px 0 0">点線は基準線(販売数 ${o.popLine}${U}=1品あたりの平均の70%・1${U}の粗利 ${o.marginLine}円=販売数で重みづけした平均)。右上ほど、よく売れて利益の大きい商品です。点に触れると数字が出ます。</p></div>`;
 }
 // 値上げの試し計算: 売れる数が変わらないとき、月の粗利と原価率がどう変わるか(AIは使わない)
 function maSim(o, U) {
@@ -3900,7 +3970,7 @@ function maSim(o, U) {
     <div class="row" style="flex-wrap:wrap;gap:8px"><select id="ms-item" aria-label="商品" style="flex:1;min-width:0">${its.map((i, k) => `<option value="${k}">${esc(i.name)}(${i.qty}${U})</option>`).join('')}</select>
     <div class="seg" id="ms-d">${[30, 50, 100].map(d => `<button type="button" data-d="${d}"${d === 50 ? ' aria-pressed="true"' : ''}>+${d}円</button>`).join('')}</div></div>
     <div id="ms-out" style="margin-top:10px" aria-live="polite"></div>
-    <p class="k" style="margin:6px 0 0">値上げ額は税抜です。売れる数が今月と同じ場合の試算です。実際は、値上げで売れる数が減ることもあります。</p></div>`;
+    <p class="k" style="margin:6px 0 0">値上げ額は税抜です。売れる数が集計期間と同じ場合の試算です。実際は、値上げで売れる数が減ることもあります。</p></div>`;
 }
 function bindMaSim(box, o, U) {
   const sel = box.querySelector('#ms-item'); if (!sel) return;
@@ -3908,7 +3978,7 @@ function bindMaSim(box, o, U) {
   const draw = () => {
     const i = its[+sel.value], price = i.salesEx / i.qty, cost = price - i.unitMargin, np = price + d;
     const r0 = price > 0 ? cost / price * 100 : null, r1 = np > 0 ? cost / np * 100 : null, add = Math.round(d * i.qty);
-    box.querySelector('#ms-out').innerHTML = `<div class="mn-sum"><div><b>+${add.toLocaleString('ja-JP')}円</b><span>月の粗利の増え方</span></div><div><b>${r0 == null ? '-' : r0.toFixed(1) + '%'} → ${r1 == null ? '-' : r1.toFixed(1) + '%'}</b><span>原価率</span></div><div><b>${Math.round(price).toLocaleString('ja-JP')} → ${Math.round(np).toLocaleString('ja-JP')}円</b><span>1${U}の売値(税抜)</span></div></div>`;
+    box.querySelector('#ms-out').innerHTML = `<div class="mn-sum"><div><b>+${add.toLocaleString('ja-JP')}円</b><span>粗利の増え方(集計期間)</span></div><div><b>${r0 == null ? '-' : r0.toFixed(1) + '%'} → ${r1 == null ? '-' : r1.toFixed(1) + '%'}</b><span>原価率</span></div><div><b>${Math.round(price).toLocaleString('ja-JP')} → ${Math.round(np).toLocaleString('ja-JP')}円</b><span>1${U}の売値(税抜)</span></div></div>`;
   };
   sel.onchange = draw;
   box.querySelectorAll('#ms-d [data-d]').forEach(b => b.onclick = () => { d = +b.dataset.d; box.querySelectorAll('#ms-d [data-d]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); });
