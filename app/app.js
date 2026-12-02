@@ -3858,11 +3858,61 @@ function renderMenuA() {
   const by = k => (o.items || []).filter(i => i.quad === k);
   box.innerHTML = `${ms.length > 1 ? `<div class="chips" style="margin-bottom:8px">${ms.map(m => `<button class="chip" type="button" data-mm="${m}" aria-pressed="${m === sel}">${m.replace('-', '年')}月</button>`).join('')}</div>` : ''}
     ${(o.notes || []).length || o.partial ? `<div class="card ma-notes"><h2 class="ch">${+sel.slice(5)}月の見通し</h2><ul>${o.notes.map(n => `<li class="${n.k}">${esc(n.t)}</li>`).join('')}</ul>${o.prev ? `<p class="k" style="margin:8px 0 0">比較月: ${+o.prev.slice(5)}月</p>` : o.partial ? '<p class="k" style="margin:8px 0 0">今月は集計中のため、前月との比較は月末後に表示します。</p>' : ''}</div>` : ''}
+    ${(o.items || []).length ? maChart(o, U) + maSim(o, U) : ''}
     ${(o.items || []).length ? `<div class="mq">${['star', 'plow', 'puzzle', 'dog'].map(k => `<div class="${k}"><b>${Q[k][0]}</b><span class="k">${Q[k][1]} → ${Q[k][2]}</span>${by(k).length ? `<ul>${by(k).map(i => `<li>${esc(i.name)} <span class="k" style="display:inline">${i.qty}${U} · 1${U} ${i.unitMargin.toLocaleString('ja-JP')}円</span></li>`).join('')}</ul>` : '<span class="k">なし</span>'}</div>`).join('')}</div>
     <div class="card" style="margin-top:12px"><div class="scroll"><table><tr><th style="text-align:left">商品</th><th>売れた数</th><th>売上(税抜)</th><th>1${U}の粗利</th><th>原価率</th><th>粗利計</th><th>前の月</th></tr>${o.items.map(i => `<tr><td style="text-align:left">${esc(i.name)}</td><td class="n">${i.qty}</td><td class="n">${yen(i.salesEx)}</td><td class="n">${i.unitMargin.toLocaleString('ja-JP')}円</td><td class="n">${i.rate != null ? i.rate + '%' : '-'}</td><td class="n"><b>${yen(i.profit)}</b></td><td class="n">${i.prevQty != null ? (i.qty >= i.prevQty ? '<span class="upx">+' : '<span class="dnx">') + (i.qty - i.prevQty) + U + '</span>' : '<span class="k">-</span>'}</td></tr>`).join('')}</table></div>
     <p class="k" style="margin:8px 0 0">粗利は、税抜の売上から材料費のみを差し引いた額です(人件費・光熱費は含みません)。分類の基準: 販売数 ${o.popLine}${U}以上を「販売数が多い」、1${U}の粗利 ${o.marginLine}円以上を「粗利が高い」とします(この月の平均から算出)。</p></div>` : ''}
     ${(o.missing || []).length ? `<p class="k" style="margin:8px 0 0">原価が未算出のため分類できない商品: ${o.missing.map(esc).join('、')}(1個の重さ、または1仕込みで取れる個数を入力すると分類されます)</p>` : ''}`;
   box.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { menuMo = b.dataset.mm; renderMenuA(); });
+  bindMaSim(box, o, U);
+}
+// 12/2 メニュー分析を「分析らしく」: 4つの組を散らばりのグラフで見せる(横=売れた数、縦=1個の粗利)
+function maChart(o, U) {
+  const its = o.items || []; if (its.length < 2) return '';
+  const W = 640, H = 340, L = 64, R = 16, T = 18, B = 46, pw = W - L - R, ph = H - T - B;
+  const mxQ = Math.max(...its.map(i => i.qty), o.popLine || 0) * 1.1 || 1;
+  const ys = its.map(i => i.unitMargin).concat([o.marginLine || 0, 0]), mnY = Math.min(...ys), mxY = Math.max(...ys);
+  const pad = (mxY - mnY) * 0.12 || 10, y0 = mnY - (mnY < 0 ? pad : 0), y1 = mxY + pad;
+  const X = q => L + q / mxQ * pw, Y = v => T + (1 - (v - y0) / (y1 - y0)) * ph;
+  const px = X(o.popLine || 0), py = Y(o.marginLine || 0);
+  const C = { star: '#2f8f5b', plow: '#c47a12', puzzle: '#2f6fb3', dog: '#b4474b' };
+  const zones = [['puzzle', L, T, px - L, py - T, '販売方法の工夫'], ['star', px, T, L + pw - px, py - T, '看板'], ['dog', L, py, px - L, T + ph - py, '販売中止の候補'], ['plow', px, py, L + pw - px, T + ph - py, '見直し']];
+  const ticks = n => { const st = (y1 - y0) / n; return Array.from({ length: n + 1 }, (_, k) => y0 + st * k); };
+  const sorted = its.slice().sort((a, b) => b.profit - a.profit);
+  return `<div class="card ma-chart" style="margin-top:12px"><div class="row"><h2 class="ch">売れた数と粗利の分布</h2><span class="k">点の大きさ = 粗利計</span></div>
+    <div class="scroll"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:480px;height:auto;display:block" role="img" aria-label="商品ごとの売れた数と1${U}の粗利の分布">
+    ${zones.map(z => `<rect x="${z[1]}" y="${z[2]}" width="${Math.max(0, z[3])}" height="${Math.max(0, z[4])}" fill="${C[z[0]]}" opacity="0.07"></rect><text x="${z[0] === 'puzzle' || z[0] === 'dog' ? z[1] + 8 : z[1] + z[3] - 8}" y="${z[0] === 'puzzle' || z[0] === 'star' ? z[2] + 16 : z[2] + z[4] - 8}" text-anchor="${z[0] === 'puzzle' || z[0] === 'dog' ? 'start' : 'end'}" font-size="12" font-weight="700" fill="${C[z[0]]}">${z[5]}</text>`).join('')}
+    ${ticks(4).map(v => `<line x1="${L}" x2="${L + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line,#e5e5e5)" stroke-width="1"></line><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--sub,#777)">${Math.round(v).toLocaleString('ja-JP')}</text>`).join('')}
+    <line x1="${px}" x2="${px}" y1="${T}" y2="${T + ph}" stroke="#8a8f94" stroke-dasharray="4 4"></line>
+    <line x1="${L}" x2="${L + pw}" y1="${py}" y2="${py}" stroke="#8a8f94" stroke-dasharray="4 4"></line>
+    <line x1="${L}" x2="${L + pw}" y1="${T + ph}" y2="${T + ph}" stroke="#8a8f94"></line><line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" stroke="#8a8f94"></line>
+    <text x="${L + pw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--sub,#666)">売れた数(${U})→</text>
+    <text x="14" y="${T + ph / 2}" text-anchor="middle" font-size="12" fill="var(--sub,#666)" transform="rotate(-90 14 ${T + ph / 2})">1${U}の粗利(円)→</text>
+    ${[0, mxQ / 2, mxQ].map(q => `<text x="${X(q)}" y="${T + ph + 16}" text-anchor="middle" font-size="11" fill="var(--sub,#777)">${Math.round(q)}</text>`).join('')}
+    ${sorted.map(i => { const r = 5 + Math.min(13, Math.sqrt(Math.max(0, i.profit)) / 12); return `<g><circle cx="${X(i.qty)}" cy="${Y(i.unitMargin)}" r="${r}" fill="${C[i.quad]}" fill-opacity="0.78" stroke="#fff" stroke-width="1.5"><title>${esc(i.name)}: ${i.qty}${U}・1${U} ${i.unitMargin.toLocaleString('ja-JP')}円・粗利計 ${i.profit.toLocaleString('ja-JP')}円</title></circle><text x="${X(i.qty) + r + 3}" y="${Y(i.unitMargin) + 4}" font-size="11" fill="var(--ink,#333)">${esc(i.name.length > 9 ? i.name.slice(0, 9) + '…' : i.name)}</text></g>`; }).join('')}
+    </svg></div>
+    <p class="k" style="margin:6px 0 0">点線は、この月の平均(売れた数 ${o.popLine}${U}・1${U}の粗利 ${o.marginLine}円)。右上ほど、よく売れて利益の大きい商品です。点に触れると数字が出ます。</p></div>`;
+}
+// 値上げの試し計算: 売れる数が変わらないとき、月の粗利と原価率がどう変わるか(AIは使わない)
+function maSim(o, U) {
+  const its = (o.items || []).slice().sort((a, b) => b.qty - a.qty); if (!its.length) return '';
+  return `<div class="card ma-sim" style="margin-top:12px"><h2 class="ch">値上げの試し計算</h2>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><select id="ms-item" aria-label="商品" style="flex:1;min-width:0">${its.map((i, k) => `<option value="${k}">${esc(i.name)}(${i.qty}${U})</option>`).join('')}</select>
+    <div class="seg" id="ms-d">${[30, 50, 100].map(d => `<button type="button" data-d="${d}"${d === 50 ? ' aria-pressed="true"' : ''}>+${d}円</button>`).join('')}</div></div>
+    <div id="ms-out" style="margin-top:10px" aria-live="polite"></div>
+    <p class="k" style="margin:6px 0 0">値上げ額は税抜です。売れる数が今月と同じ場合の試算です。実際は、値上げで売れる数が減ることもあります。</p></div>`;
+}
+function bindMaSim(box, o, U) {
+  const sel = box.querySelector('#ms-item'); if (!sel) return;
+  const its = (o.items || []).slice().sort((a, b) => b.qty - a.qty); let d = 50;
+  const draw = () => {
+    const i = its[+sel.value], price = i.salesEx / i.qty, cost = price - i.unitMargin, np = price + d;
+    const r0 = price > 0 ? cost / price * 100 : null, r1 = np > 0 ? cost / np * 100 : null, add = Math.round(d * i.qty);
+    box.querySelector('#ms-out').innerHTML = `<div class="mn-sum"><div><b>+${add.toLocaleString('ja-JP')}円</b><span>月の粗利の増え方</span></div><div><b>${r0 == null ? '-' : r0.toFixed(1) + '%'} → ${r1 == null ? '-' : r1.toFixed(1) + '%'}</b><span>原価率</span></div><div><b>${Math.round(price).toLocaleString('ja-JP')} → ${Math.round(np).toLocaleString('ja-JP')}円</b><span>1${U}の売値(税抜)</span></div></div>`;
+  };
+  sel.onchange = draw;
+  box.querySelectorAll('#ms-d [data-d]').forEach(b => b.onclick = () => { d = +b.dataset.d; box.querySelectorAll('#ms-d [data-d]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); });
+  draw();
 }
 // 入出金(月): 入金(売上+卸)・出金(帳簿の科目ごと)・残り
 let moneyMo = null;
