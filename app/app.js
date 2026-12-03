@@ -217,6 +217,7 @@ let a2hsEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); a2hsEvt = e; if (D) renderA2hs(); });
 function renderA2hs() {
   const box = $('a2hs'); if (!box) return;
+  box.hidden = true; return;   // 12/3 ホームには出さない(設定の「この端末」に移した)
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (standalone || !matchMedia('(pointer:coarse)').matches || store.get('a2hsHide')) { box.hidden = true; return; }
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
@@ -239,7 +240,7 @@ function renderA2hs() {
   $('a2hs-no').onclick = e => { e.preventDefault(); store.set('a2hsHide', 1); box.hidden = true; };
 }
 // 「ホーム画面に置く」を押したのに、ブラウザが自動で置いてくれないとき: 1つずつ、絵つきで案内する
-function a2hsHelp() {
+function a2hsHelp(kind) {
   const ov = document.createElement('div');
   ov.className = 'a2ov';
   const iosSteps = [
@@ -252,7 +253,7 @@ function a2hsHelp() {
     { t: 'ボタンが表示されない場合', b: '右上の <b>︙</b> を押して、<b>「キャスト、保存、共有」</b>→<b>「ページをアプリとしてインストール」</b>を押します。<br><span class="k">Edgeの場合は、右上の「…」→「アプリ」→「このサイトをアプリとしてインストール」を選びます。Macの Safari の場合は、メニューの「ファイル」→「Dockに追加」を選びます。</span>', img: 'a2hs_pc_2.webp?v=2' },
     { t: '完了', b: 'デスクトップやタスクバーに「ピタット原価」のアイコンが追加されます。アイコンを押すと、ピタット原価が専用の画面で開きます。', img: 'a2hs_pc_3.webp?v=2' }];
   const isPc = !matchMedia('(pointer:coarse)').matches;
-  const steps = isPc ? pcSteps : /iPhone|iPad|iPod/.test(navigator.userAgent) ? iosSteps : [
+  const steps = (kind ? kind === 'pc' : isPc) ? pcSteps : (kind ? kind === 'ios' : /iPhone|iPad|iPod/.test(navigator.userAgent)) ? iosSteps : [
     { t: '追加済みかどうかをご確認ください', b: '以前に「インストール」を押している場合は、すでに追加されています。スマートフォンのホーム画面(アプリが並ぶ画面)に「ピタット原価」のアイコンがあるかご確認ください。別のページにある場合もあります。', pic: '' },
     { t: 'ない場合: メニュー(縦に3つの点)を押します', b: '画面の<b>右下</b>(機種によっては<b>右上</b>)にある <b style="font-size:20px">︙</b> を押してください。', img: 'a2hs_1.webp?v=2' },
     { t: '「ショートカット作成」を押します', b: '表示された一覧から<b>「ショートカット作成」</b>を押します。<br><span class="k">機種によっては<b>「ホーム画面に追加」「アプリをインストール」「ページを追加」</b>と書いてあります。どれか1つがあれば、それを押してください。</span>', img: 'a2hs_2.webp?v=2' },
@@ -3414,7 +3415,18 @@ function renderSet() {
   const cyc = (D.stock || {}).cycle || '年1回';
   const grp = (t, k, body) => `<h1 class="sub">${t}</h1><div class="card sgrp">${body}</div>`;
   const stand = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const homeIcon = `<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${matchMedia('(pointer:coarse)').matches ? 'ホーム画面のアイコン' : 'パソコンのアイコン'}</b>${stand ? '<span class="pill">アイコンから起動しています(追加済み)</span>' : `<button class="btn sm" type="button" id="set-a2hs">${matchMedia('(pointer:coarse)').matches ? 'ホーム画面に追加' : 'パソコンに追加'}</button><span class="k">LINEやブラウザを経由せず、アイコンから開けるようにします</span>`}</div>`;
+  // 12/3 ホーム画面への追加は設定の「この端末」に。iPhoneとAndroidの手順を両方のせる(ほかの方の端末を手伝うときにも使える)
+  const isPhone = matchMedia('(pointer:coarse)').matches;
+  const A2_STEPS = {
+    ios: ['Safariでピタット原価を開きます(LINEの画面からは追加できません)', '画面下部の<b>共有ボタン</b>(四角から上向きの矢印が出ているボタン)を押します', '一覧から<b>「ホーム画面に追加」</b>を選択します', '右上の<b>「追加」</b>を押すと、ホーム画面にアイコンが追加されます'],
+    android: ['Chromeでピタット原価を開きます(LINEの画面からは追加できません)', '画面右上(機種によっては右下)の<b>メニュー</b>(縦に3つの点)を押します', '<b>「ホーム画面に追加」</b>または<b>「アプリをインストール」</b>を選択します', '<b>「追加」</b>(または「インストール」)を押すと、ホーム画面にアイコンが追加されます']
+  };
+  const a2col = (k, t) => `<div class="a2-col"><b>${t}</b><ol>${A2_STEPS[k].map(x => `<li>${x}</li>`).join('')}</ol><button class="btn ghost sm" type="button" data-a2="${k}">画像で手順を見る</button></div>`;
+  const homeIcon = `<div class="card a2-set"><b style="font-size:15px">ホーム画面への追加</b>${stand ? '<span class="pill" style="margin-left:8px">追加済み(アイコンから起動しています)</span>' : ''}
+    <p class="k" style="margin:6px 0 10px">ホーム画面にピタット原価のアイコンを追加すると、LINEやブラウザを経由せずに、アイコンから直接起動できます。</p>
+    ${!stand && (IN_LINE || a2hsEvt) ? `<p style="margin:0 0 10px"><button class="btn sm" type="button" id="set-a2hs">${IN_LINE ? 'ブラウザで開いて追加する' : 'この端末に追加する'}</button></p>` : ''}
+    <div class="a2-cols">${a2col('ios', 'iPhoneの場合')}${a2col('android', 'Androidの場合')}</div>
+    ${isPhone ? '' : '<p class="k" style="margin:10px 0 0">パソコンの場合は、ChromeまたはEdgeのアドレスバー右端の「インストール」から追加できます。<button class="lnk" type="button" data-a2="pc">手順を見る</button></p>'}</div>`;
   $('set-box').innerHTML = '<h1 class="sub">この端末</h1>' + homeIcon + (PK_OK ? '<div class="card" id="pk-set"><b>顔認証・指紋認証のログイン</b><p class="k" style="margin:6px 0 0">読み込んでいます…</p></div>' : '') + (CF ? `<h1 class="sub">使い方ガイド</h1><div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="btn ghost sm" href="/guide/start" target="_blank">初期設定(店主・管理者向け)</a><a class="btn ghost sm" href="/guide/daily" target="_blank">日々の操作(すべての利用者向け)</a><a class="btn ghost sm" href="/guide/faq" target="_blank">よくあるご質問(動画付き)</a><button class="btn ghost sm" type="button" id="hint-again">使い方のヒントを再表示</button></div>` : '') + grp('店舗の運用設定', 'stock', `
     ${SH('stock') ? '' : `<div class="set-row"><span>棚卸<br><span class="k">店舗全体で共通</span></span>${seg('cycle', [['毎月', '毎月'], ['年1回', '年1回']], cyc)}</div>`}
     <div class="set-row"><span>販売方法<br><span class="k">対面販売・店内飲食が中心の店舗では、食品表示ラベルよりもアレルゲン一覧表が中心になります</span></span>${seg('sell', [['pack', '包装して販売'], ['face', '対面販売・店内飲食']], (D.shopInfo || {}).sell || 'pack')}</div>
@@ -3468,6 +3480,7 @@ function renderSet() {
     if (a2hsEvt) { const ev = a2hsEvt; ev.prompt(); const r = await ev.userChoice.catch(() => null); a2hsEvt = null; if (r && r.outcome === 'accepted') toast('ホーム画面に追加しました', 'ok'); return; }
     a2hsHelp();
   };
+  document.querySelectorAll('[data-a2]').forEach(b => b.onclick = () => a2hsHelp(b.dataset.a2));
   $('set-ct').onclick = () => show('ct');
   document.querySelectorAll('[data-optgo]').forEach(b => b.onclick = () => { const o = OPT_LIST.find(x => x.id === b.dataset.optgo); if (o) o.go[1](); });
   document.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => optConfirm(b.dataset.opt, b.dataset.on === '1'));
@@ -4853,11 +4866,10 @@ async function faqStrips() {
     ph.after(el);
   });
 }
-const OPEN_TO = { today: ['ホーム'], cost: ['原価'], howto: ['作り方', '手順'], label: ['食品表示'], labelprint: ['ラベルを印刷', 'label', '.lpc'], mat: ['材料'], hyg: ['衛生'], book: ['帳簿'], ws: ['卸'], ct: ['仕入先・卸先'], post: ['発信'], brand: ['店舗のデザイン', 'post', '#post-brand'], cal: ['予定'], sales: ['売上'], set: ['設定'], members: ['メンバー', 'set', '#members-box'], a2hs: ['ホーム画面への追加方法'], guide: ['使い方ガイド'], support: ['お問い合わせ', 'set', '#ct-text'] };
+const OPEN_TO = { today: ['ホーム'], cost: ['原価'], howto: ['作り方', '手順'], label: ['食品表示'], labelprint: ['ラベルを印刷', 'label', '.lpc'], mat: ['材料'], hyg: ['衛生'], book: ['帳簿'], ws: ['卸'], ct: ['仕入先・卸先'], post: ['発信'], brand: ['店舗のデザイン', 'post', '#post-brand'], cal: ['予定'], sales: ['売上'], set: ['設定'], members: ['メンバー', 'set', '#members-box'], a2hs: ['ホーム画面への追加', 'set', '.a2-set'], guide: ['使い方ガイド'], support: ['お問い合わせ', 'set', '#ct-text'] };
 function openBtns(h) { return h.replace(/\n?\[\[open:([a-z0-9]+)\]\]/g, (m, k) => OPEN_TO[k] ? `<br><button class="btn ghost sm" type="button" data-open="${k}">「${OPEN_TO[k][0]}」を開く</button>` : ''); }
 function openTo(k) {
   const o = OPEN_TO[k]; if (!o) return; sheet.hidden = true;
-  if (k === 'a2hs') { a2hsHelp(); return; }
   if (k === 'guide') { location.href = CF ? '/guide/' : 'https://shikomicho.masagolf9.workers.dev/guide/'; return; }
   show(o[1] || k);
   if (o[2]) setTimeout(() => { const el = document.querySelector(o[2]); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 250);
