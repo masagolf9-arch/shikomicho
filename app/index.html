@@ -858,6 +858,12 @@ section.locked>:not(.ph):not(.lockcard):not(h1){display:none!important}
 .cx-t{border-collapse:separate;border-spacing:4px;width:100%;min-width:420px}.cx-t th{font-size:12px;white-space:nowrap}.cx-t td.cx{vertical-align:top;background:var(--bg);border-radius:8px;padding:8px;font-size:13px;min-width:110px}
 .cx-t td.cx small{display:block;margin-top:6px;font-size:11px;color:var(--sub,#666);line-height:1.4}
 .cx-t td.cx-AA{background:rgba(47,143,91,.13)}.cx-t td.cx-AC,.cx-t td.cx-AB{background:rgba(196,122,18,.12)}.cx-t td.cx-CA,.cx-t td.cx-BA{background:rgba(47,111,179,.12)}.cx-t td.cx-CC{background:rgba(180,71,75,.12)}
+.fqs{margin:-4px 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.fqs>summary{cursor:pointer;list-style:none;padding:9px 14px;font-size:13px;font-weight:600;color:var(--accent)}.fqs>summary::-webkit-details-marker{display:none}
+.fqs>summary::before{content:'?';display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--soft);color:var(--accent);font-size:12px;margin-right:8px}
+.fqs-b{padding:0 14px 12px}.fqs-q{border-top:1px solid var(--line-2,#eee)}.fqs-q>summary{cursor:pointer;padding:9px 0;font-size:14px}
+.fqs-a{font-size:13px;line-height:1.7;padding:0 0 10px;color:var(--ink)}.fqs-a a{display:block;margin-top:6px;font-size:12px}
+button.lnk{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;font:inherit;cursor:pointer}
 .mn-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 4px}
 .mn-sum div{background:var(--bg);border-radius:10px;padding:10px;text-align:center}
 .mn-sum b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
@@ -1311,7 +1317,7 @@ body.pdet-on{overflow:hidden}
     <div class="card" id="post-brand" style="margin-top:12px"></div>
   </section>
   <section id="t-set" hidden>
-    <div class="ph"><div><h1>設定</h1><p class="lead">表示の見え方と、店舗の運用に関する設定です。</p></div></div>
+    <div class="ph"><div><h1>設定</h1><p class="lead">店舗の運用と、ご利用の端末に関する設定です。</p></div></div>
     <div id="set-box"></div>
     <h1 class="sub" id="acct-h" hidden>ログインと招待</h1>
     <div hidden><div class="card" id="acct-box"></div></div>
@@ -1360,6 +1366,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=243"></script>
+<script src="app.js?v=246"></script>
 </body>
 </html>

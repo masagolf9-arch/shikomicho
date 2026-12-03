@@ -34,8 +34,10 @@ const cache = { get() { try { const v = sessionStorage.getItem('shikomi:data'); 
 try { localStorage.removeItem('shikomi:data'); } catch (e) {}
 // ログアウトしたら、画面を閉じたら消える置き場もその場で空にする
 document.addEventListener('submit', e => { if (e.target && /\/auth\/logout$/.test(e.target.action || '')) cache.set(null); }, true);
+// 12/3 管理画面を開いたときは、前に見ていた画面ではなく必ずホームから始める(知らせのリンクなどで行き先があるときだけ、その画面)
 // 見え方の設定(この端末だけ)
-const applyLook = () => { const th = store.get('theme', 'auto'); if (th === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', th); document.body.style.zoom = store.get('size', 'normal') === 'big' ? '1.15' : ''; document.documentElement.style.setProperty('--cs', ({ s: 60, m: 72, l: 88 })[store.get('csize', 'm')] + 'px'); };
+const applyLook = () => { const th = 'auto';   // 12/2 「見え方」の設定は伏せた(画面の色は端末の設定に合わせる)
+  if (th === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', th); document.body.style.zoom = store.get('size', 'normal') === 'big' ? '1.15' : ''; document.documentElement.style.setProperty('--cs', ({ s: 60, m: 72, l: 88 })[store.get('csize', 'm')] + 'px'); };
 applyLook();
 let U = '個';
 // 商品ごとの数え方(個・人前・杯など)。商品に入れていなければ店舗の数え方
@@ -76,7 +78,7 @@ async function load() {
       if (out.error === 'noshop') return state('<b>店舗に登録されていません。</b><br>店舗から届いた招待リンクを開いてください。<br><form method="post" action="/auth/logout" style="margin-top:12px"><button class="btn ghost">別の方法で再ログイン</button></form>');
       return state(esc(out.error));
     }
-    const first = !D; D = out.data; MLOCK = D.mlock || null; cache.set(D); state(''); renderAll(); if (first) { show(store.get('tab', 'today'), true); setTimeout(() => showHints(cur), 800); } else show(cur, true, true);
+    const first = !D; D = out.data; MLOCK = D.mlock || null; cache.set(D); state(''); renderAll(); if (first) { show(window.__startTab || 'today', true); setTimeout(() => showHints(cur), 800); } else show(cur, true, true);
     if (first) setTimeout(() => chat(hello(), 'greet'), 250);
     if (first) setTimeout(loadSup, 1500);   // 担当からのお返事があれば、設定に印
     if (CF && !window.__acct) { window.__acct = 1; renderAccount(); }
@@ -3231,6 +3233,7 @@ function renderAll() {
   mlockInit();
   if (mLocked && D && !D.__masked) { const real = D; D = Object.assign(maskMoney(real), { __masked: 1 }); try { renderAllInner(); } finally { D = real; } return; }
   renderAllInner();
+  faqStrips().catch(() => {});
 }
 function renderAllInner() {
   U = (D.words || {}).unit || '個';
@@ -3293,7 +3296,7 @@ const PAGE_GROUPS = {
   label: [['食品表示', ['@top']], ['店頭掲示物', ['店頭掲示物']]],
   sales: [['入出金', ['@top']], ['原価の差', ['理論と実際の差']], ['コース・セット', ['コース・セット']], ['メニュー分析', ['メニューの分析']]],
   today: [['今日', ['@top', '~の状況', '今日やること', 'メモ', '連絡事項', 'これからの予定', 'レジ締め']], ['確認・点検', ['点検', '確認待ち・お知らせ']], ['お金・商品', ['入出金', '商品']]],
-  set: [['お店', ['店舗の運用設定', '店舗情報', '仕入先・卸先', '振込先一覧', 'お知らせ']], ['メンバー', ['ログインと招待', 'メンバー']], ['表示・端末', ['この端末', '見え方']], ['データ', ['データの取り扱い']], ['サポート', ['問い合わせ', '使い方ガイド']]],
+  set: [['お店', ['店舗の運用設定', '店舗情報', '仕入先・卸先', '振込先一覧', 'お知らせ']], ['メンバー', ['ログインと招待', 'メンバー']], ['この端末', ['この端末']], ['データ', ['データの取り扱い']], ['サポート', ['問い合わせ', '使い方ガイド']]],
   hyg: [['毎日の記録', ['本日の記録', '体調チェック', '点検表']], ['計画・書類', ['記録する項目', '衛生管理計画', '教育の記録', '月の記録表', '手引書']]],
   book: [['支払い', ['@top', '自動引き落とし']], ['現金', ['日報']], ['明細・書類', ['官公庁からの書類']], ['仕分け・税理士', ['請求書の仕分け', '科目ごとの合計']]]
 };
@@ -3412,10 +3415,7 @@ function renderSet() {
   const grp = (t, k, body) => `<h1 class="sub">${t}</h1><div class="card sgrp">${body}</div>`;
   const stand = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const homeIcon = `<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${matchMedia('(pointer:coarse)').matches ? 'ホーム画面のアイコン' : 'パソコンのアイコン'}</b>${stand ? '<span class="pill">アイコンから起動しています(追加済み)</span>' : `<button class="btn sm" type="button" id="set-a2hs">${matchMedia('(pointer:coarse)').matches ? 'ホーム画面に追加' : 'パソコンに追加'}</button><span class="k">LINEやブラウザを経由せず、アイコンから開けるようにします</span>`}</div>`;
-  $('set-box').innerHTML = '<h1 class="sub">この端末</h1>' + homeIcon + (PK_OK ? '<div class="card" id="pk-set"><b>顔認証・指紋認証のログイン</b><p class="k" style="margin:6px 0 0">読み込んでいます…</p></div>' : '') + (CF ? `<h1 class="sub">使い方ガイド</h1><div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="btn ghost sm" href="/guide/start" target="_blank">初期設定(店主・管理者向け)</a><a class="btn ghost sm" href="/guide/daily" target="_blank">日々の操作(すべての利用者向け)</a><a class="btn ghost sm" href="/guide/faq" target="_blank">よくあるご質問(動画付き)</a><button class="btn ghost sm" type="button" id="hint-again">使い方のヒントを再表示</button></div>` : '') + grp('見え方', 'set', `
-    <div class="set-row"><span>AIキャラクターの大きさ</span>${seg('csize', [['s', '小'], ['m', '中'], ['l', '大']], store.get('csize', 'm'))}</div>
-    <div class="set-row"><span>文字の大きさ</span>${seg('size', [['normal', '標準'], ['big', '大きめ']], store.get('size', 'normal'))}</div>
-    <div class="set-row"><span>画面の色</span>${seg('theme', [['auto', '自動'], ['light', '明るい'], ['dark', '暗い']], store.get('theme', 'auto'))}</div>`) + grp('店舗の運用設定', 'stock', `
+  $('set-box').innerHTML = '<h1 class="sub">この端末</h1>' + homeIcon + (PK_OK ? '<div class="card" id="pk-set"><b>顔認証・指紋認証のログイン</b><p class="k" style="margin:6px 0 0">読み込んでいます…</p></div>' : '') + (CF ? `<h1 class="sub">使い方ガイド</h1><div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="btn ghost sm" href="/guide/start" target="_blank">初期設定(店主・管理者向け)</a><a class="btn ghost sm" href="/guide/daily" target="_blank">日々の操作(すべての利用者向け)</a><a class="btn ghost sm" href="/guide/faq" target="_blank">よくあるご質問(動画付き)</a><button class="btn ghost sm" type="button" id="hint-again">使い方のヒントを再表示</button></div>` : '') + grp('店舗の運用設定', 'stock', `
     ${SH('stock') ? '' : `<div class="set-row"><span>棚卸<br><span class="k">店舗全体で共通</span></span>${seg('cycle', [['毎月', '毎月'], ['年1回', '年1回']], cyc)}</div>`}
     <div class="set-row"><span>販売方法<br><span class="k">対面販売・店内飲食が中心の店舗では、食品表示ラベルよりもアレルゲン一覧表が中心になります</span></span>${seg('sell', [['pack', '包装して販売'], ['face', '対面販売・店内飲食']], (D.shopInfo || {}).sell || 'pack')}</div>
     ${noMoney() || !PL('target') ? '' : `<div class="set-row"><span>目標原価率<br><span class="k">税抜で計算します。売価の目安はこの値から算出します</span></span><span style="display:flex;gap:8px;align-items:center"><input id="tg-v" inputmode="decimal" style="width:4.5em" value="${(D.shopInfo || {}).targetRate || 30}"><span class="k">%</span><button class="btn ghost sm" type="button" id="tg-save">決定</button></span></div>`}
@@ -4836,7 +4836,24 @@ async function ask(s) {
   } finally { asking = false; }
 }
 // 返事の [[open:〜]] を「〇〇を開く」ボタンにする
-const OPEN_TO = { today: ['ホーム'], cost: ['原価'], howto: ['作り方', '手順'], label: ['食品表示'], labelprint: ['ラベルを印刷', 'label', '.lpc'], mat: ['材料'], hyg: ['衛生'], book: ['帳簿'], ws: ['卸'], ct: ['仕入先・卸先'], post: ['発信'], brand: ['店舗のデザイン', 'post', '#post-brand'], cal: ['予定'], sales: ['売上'], set: ['設定'], members: ['メンバー', 'set', '#members-box'], a2hs: ['ホーム画面への追加方法'], guide: ['使い方ガイド'] };
+// 12/3 困りごとの回数(種類だけ)を運営に送る。失敗しても画面には影響させない
+function fric(k) { if (!CF || !D) return; api({ kind: 'app_fric', k }).catch(() => {}); }
+// 12/3 各画面の上に「この画面でよく聞かれる質問」を3つ。開いたらその場で答えを読める(探しに行かなくてよい)
+let FAQ_BY = null;
+async function faqStrips() {
+  if (!CF) return;
+  if (!FAQ_BY) { try { FAQ_BY = await fetch('/app/faq.json', { credentials: 'same-origin' }).then(r => r.json()); } catch (e) { FAQ_BY = {}; return; } }
+  Object.keys(FAQ_BY || {}).forEach(sc => {
+    const sec = $('t-' + sc), ph = sec && sec.querySelector('.ph'), L = FAQ_BY[sc] || [];
+    if (!ph || !L.length || sec.querySelector('.fqs')) return;
+    const el = document.createElement('details'); el.className = 'fqs';
+    el.innerHTML = `<summary>この画面でよく聞かれる質問</summary><div class="fqs-b">${L.map(f => `<details class="fqs-q"><summary>${esc(f.q)}</summary><div class="fqs-a">${esc(f.a).replace(/\n/g, '<br>')}<a href="/guide/faq#${esc(f.id)}" target="_blank" rel="noopener">くわしく見る(画像・動画つき)</a></div></details>`).join('')}<p class="k" style="margin:8px 0 0">解決しない場合は、右下のAIにご相談いただくか、<button type="button" class="lnk" data-open="support">担当者へお問い合わせ</button>ください。</p></div>`;
+    el.addEventListener('toggle', () => { if (el.open) fric('help:' + sc); });
+    el.querySelector('[data-open]').onclick = () => openTo('support');
+    ph.after(el);
+  });
+}
+const OPEN_TO = { today: ['ホーム'], cost: ['原価'], howto: ['作り方', '手順'], label: ['食品表示'], labelprint: ['ラベルを印刷', 'label', '.lpc'], mat: ['材料'], hyg: ['衛生'], book: ['帳簿'], ws: ['卸'], ct: ['仕入先・卸先'], post: ['発信'], brand: ['店舗のデザイン', 'post', '#post-brand'], cal: ['予定'], sales: ['売上'], set: ['設定'], members: ['メンバー', 'set', '#members-box'], a2hs: ['ホーム画面への追加方法'], guide: ['使い方ガイド'], support: ['お問い合わせ', 'set', '#ct-text'] };
 function openBtns(h) { return h.replace(/\n?\[\[open:([a-z0-9]+)\]\]/g, (m, k) => OPEN_TO[k] ? `<br><button class="btn ghost sm" type="button" data-open="${k}">「${OPEN_TO[k][0]}」を開く</button>` : ''); }
 function openTo(k) {
   const o = OPEN_TO[k]; if (!o) return; sheet.hidden = true;
@@ -4926,7 +4943,8 @@ function sortOpen() {
   const ov = document.createElement('div'); ov.id = 'sort-ov'; ov.className = 'a2ov'; ov.style.alignItems = 'stretch';
   ov.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="sort-h" style="max-width:720px;width:100%;margin:auto;max-height:92vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 id="sort-h" style="font-family:var(--round);margin:0">取り込み一覧</h2><button class="btn ghost sm" type="button" id="sort-x">閉じる</button></div><p class="k" style="margin:6px 0 10px">撮影した写真の取り込み状況です。仕入・売上・新しいレシピなどの追加はすぐに反映し、材料の表示・既存レシピ・機器の設定など既存のデータを変更するものは、確認後に反映します。写真は確認後60日で削除されます。紙の原本は保管してください。</p><div id="sort-num"></div><div id="sort-list"></div></div>`;
   document.body.appendChild(ov);
-  $('sort-x').onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const sortClose = () => { if ((SORT || []).some(x => x.state === '聞く' || x.state === '確かめ')) fric('quit:sort'); ov.remove(); };
+  $('sort-x').onclick = sortClose; ov.onclick = e => { if (e.target === ov) sortClose(); };
   sortDraw(); sortLoad(); boxTimeStart();
 }
 // 確認の数(使うほど減るか): この7日と、はじめの週。数だけ
@@ -5156,8 +5174,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-jump
 if (CF) { $('ct-via').textContent = 'AIに「問い合わせ 〜」と入力しても受け付けます'; }
 rest();
 // 前に読んだ内容をすぐ出して、裏で新しいものを読み直す(電波が弱くても待たない)
-(() => { const c = cache.get(); if (c && c.products) { try { D = c; MLOCK = D.mlock || null; state(''); renderAll(); show(store.get('tab', 'today'), true); setTimeout(() => chat(hello(), 'greet'), 250); } catch (e) { D = null; } } })();
-try { const q = new URLSearchParams(location.search).get('shutten'); if (q) { window.__shuttenQ = q.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); history.replaceState(null, '', location.pathname); store.set('tab', 'ev'); } } catch (e) {}
+try { const q = new URLSearchParams(location.search).get('shutten'); if (q) { window.__shuttenQ = q.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); history.replaceState(null, '', location.pathname); window.__startTab = 'ev'; } } catch (e) {}
+(() => { const c = cache.get(); if (c && c.products) { try { D = c; MLOCK = D.mlock || null; state(''); renderAll(); show(window.__startTab || 'today', true); setTimeout(() => chat(hello(), 'greet'), 250); } catch (e) { D = null; } } })();
 (async () => {
   if (CF && !IN_LINE) { load(); return; }   // ホームページ: ログインの鍵(クッキー)で入る
   if (CF) {   // LINEの中でホームページを開いたとき: ログインの鍵があれば、それで入る
