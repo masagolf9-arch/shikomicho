@@ -1915,6 +1915,7 @@ function janCheck(d) {
   return (10 - t % 10) % 10 === +d[12] ? { ok: true, code: d } : { ok: false, msg: 'チェックデジット(最後の数字)が一致しません。番号をご確認ください' };
 }
 const sellFace = () => (D.shopInfo || {}).sell === 'face';
+const sellBoth = () => (D.shopInfo || {}).sell === 'both';   // 12/3 包装販売と対面販売の両方
 // 店頭に置くもの: アレルゲン一覧表(全商品 × 特定原材料)とプライスカード。対面販売のお店はこちらが主役
 const ALG_MUST = () => (D.allergenRules || {})['義務'] || ['えび', 'かに', 'くるみ', '小麦', 'そば', '卵', '乳', '落花生', 'カシューナッツ'];
 const ALG_REC = () => (D.allergenRules || {})['推奨'] || [];
@@ -1973,7 +1974,7 @@ function renderLabel() {
   labelStale = false;
   const chips = $('label-chips'), box = $('label-box'), face = sellFace();
   $('label-h').textContent = face ? 'アレルゲン' : '食品表示';
-  $('label-lead').innerHTML = face ? '対面販売・店内飲食の商品には、食品表示ラベルは不要です。お客様に提示するアレルゲン一覧表とプライスカードを作成できます。包装して販売する商品や卸す商品は、下の「ラベルを印刷」から食品表示ラベルを作成できます。' : '一括表示の案とラベルの印刷。<mark>色の付いた箇所</mark>はご確認ください。最終確認と表示の責任は事業者様にあります。<a href="/law" target="_blank" rel="noopener">食品表示の改正と対応の記録</a><br><b>使い道:</b> レシピから一括表示の案を作り、確認してラベルを印刷するためのものです。材料を変えると表示の案も変わるので、貼り替えの見落としを防げます。';
+  $('label-lead').innerHTML = sellBoth() ? '包装販売の食品表示ラベルと、対面販売のアレルゲン一覧表・プライスカードを作成できます。<mark>色の付いた箇所</mark>はご確認ください。最終確認と表示の責任は事業者様にあります。<a href="/law" target="_blank" rel="noopener">食品表示の改正と対応の記録</a>' : face ? '対面販売・店内飲食の商品には、食品表示ラベルは不要です。お客様に提示するアレルゲン一覧表とプライスカードを作成できます。包装して販売する商品や卸す商品は、下の「ラベルを印刷」から食品表示ラベルを作成できます。' : '一括表示の案とラベルの印刷。<mark>色の付いた箇所</mark>はご確認ください。最終確認と表示の責任は事業者様にあります。<a href="/law" target="_blank" rel="noopener">食品表示の改正と対応の記録</a><br><b>使い道:</b> レシピから一括表示の案を作り、確認してラベルを印刷するためのものです。材料を変えると表示の案も変わるので、貼り替えの見落としを防げます。';
   if (!D.products.length) { chips.innerHTML = ''; box.innerHTML = emptyBox('label', 'レシピが登録されていません', 'レシピを撮影すると、ここに' + (face ? 'アレルゲン一覧表' : '食品表示の案') + 'が表示されます。', ['レシピを撮影', 'cam']); return; }
   if (!D.products.find(p => p.name === labelName)) labelName = D.products[0].name;
   const goods = D.products.filter(p => p.kind !== 'part');
@@ -1994,7 +1995,7 @@ function renderLabel() {
     ${lblNotes(L).length ? `<div class="k" style="margin-top:8px">${lblNotes(L).map(esc).join('<br>')}</div>` : ''}
     <div class="ask" style="margin-top:12px"><button class="btn" id="copy" type="button">原材料名をコピー</button>${specOn() ? '<button class="btn ghost" id="spec-one" type="button">商品規格書(Excel)</button><button class="btn ghost" id="spec-all" type="button">全商品の規格書</button>' : ''}<span class="copied" id="copied"></span></div>${specOn() ? '<p class="k" style="margin:6px 0 0"><b>商品規格書の使い道:</b> 道の駅・スーパー・卸先から「規格書を出してください」と言われたときに、食品表示のデータからそのまま作成できます。内容が変わると版と改訂日が自動で上がるので、先方に渡した版を後から確認できます。</p>' : ''}
     ${lblPrintCard(p, L)}
-    ${nutrBox(p)}` + (face ? '</div></details>' : '<h1 class="sub" style="margin-top:24px">店頭掲示物</h1>' + storeBox());
+    ${nutrBox(p)}` + (face ? '</div></details>' : '<h1 class="sub" style="margin-top:24px">' + (sellBoth() ? '対面販売の掲示物(アレルゲン一覧表・プライスカード)' : '店頭掲示物') + '</h1>' + storeBox());
   bindStore();
   if ($('spec-one')) $('spec-one').onclick = () => specExport([p]);
   if ($('spec-all')) $('spec-all').onclick = () => specExport(D.products);
@@ -3429,7 +3430,7 @@ function renderSet() {
     ${isPhone ? '' : '<p class="k" style="margin:10px 0 0">パソコンの場合は、ChromeまたはEdgeのアドレスバー右端の「インストール」から追加できます。<button class="lnk" type="button" data-a2="pc">手順を見る</button></p>'}</div>`;
   $('set-box').innerHTML = '<h1 class="sub">この端末</h1>' + homeIcon + (PK_OK ? '<div class="card" id="pk-set"><b>顔認証・指紋認証のログイン</b><p class="k" style="margin:6px 0 0">読み込んでいます…</p></div>' : '') + (CF ? `<h1 class="sub">使い方ガイド</h1><div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="btn ghost sm" href="/guide/start" target="_blank">初期設定(店主・管理者向け)</a><a class="btn ghost sm" href="/guide/daily" target="_blank">日々の操作(すべての利用者向け)</a><a class="btn ghost sm" href="/guide/faq" target="_blank">よくあるご質問(動画付き)</a><button class="btn ghost sm" type="button" id="hint-again">使い方のヒントを再表示</button></div>` : '') + grp('店舗の運用設定', 'stock', `
     ${SH('stock') ? '' : `<div class="set-row"><span>棚卸<br><span class="k">店舗全体で共通</span></span>${seg('cycle', [['毎月', '毎月'], ['年1回', '年1回']], cyc)}</div>`}
-    <div class="set-row"><span>販売方法<br><span class="k">対面販売・店内飲食が中心の店舗では、食品表示ラベルよりもアレルゲン一覧表が中心になります</span></span>${seg('sell', [['pack', '包装して販売'], ['face', '対面販売・店内飲食']], (D.shopInfo || {}).sell || 'pack')}</div>
+    <div class="set-row"><span>販売方法<br><span class="k">包装販売は食品表示ラベル、対面販売はアレルゲン一覧表が中心です</span></span>${seg('sell', [['pack', '包装販売'], ['face', '対面販売'], ['both', '両方']], (D.shopInfo || {}).sell || 'pack')}</div>
     ${noMoney() || !PL('target') ? '' : `<div class="set-row"><span>目標原価率<br><span class="k">税抜で計算します。売価の目安はこの値から算出します</span></span><span style="display:flex;gap:8px;align-items:center"><input id="tg-v" inputmode="decimal" style="width:4.5em" value="${(D.shopInfo || {}).targetRate || 30}"><span class="k">%</span><button class="btn ghost sm" type="button" id="tg-save">決定</button></span></div>`}
     ${D.plan ? `<div class="set-row" style="display:block"><span>プランと使える量<br><span class="k">${esc(D.plan.planName)}プランです。プランの変更は運営にご相談ください</span></span>${planUse()}</div>` : ''}
     ${D.me && D.me.owner ? `<div class="set-row" style="display:block"><span>税率<br><span class="k">売価は税込で入力します。原価率は税抜で計算します</span></span>
@@ -4633,7 +4634,7 @@ function renderPost() {
   if (box) {
     box.innerHTML = `<div class="row"><b>店頭掲示物</b></div>
       <p class="k" style="margin:4px 0 12px">印刷して店頭に掲示します。${SH('insta') ? '色と書体は、下の「店舗のデザイン」で設定したものが使われます。' : '色と模様は、下の「SNSに投稿する画像」で選んだテンプレートが使われます。'}</p>
-      <div class="ps-acts"><button class="btn ghost" type="button" id="ps-cards">値札(全商品)</button>${sellFace() ? '<button class="btn ghost" type="button" id="ps-al">アレルゲン表</button>' : ''}
+      <div class="ps-acts"><button class="btn ghost" type="button" id="ps-cards">値札(全商品)</button>${sellFace() || sellBoth() ? '<button class="btn ghost" type="button" id="ps-al">アレルゲン表</button>' : ''}
       <button class="btn ghost" type="button" id="ps-pop">POP(A5)</button><button class="btn ghost" type="button" id="ps-notice">お知らせの貼り紙(A4)</button></div>`;
     $('ps-cards').onclick = () => tagPrint(goods);
     if ($('ps-al')) $('ps-al').onclick = () => show('label');
