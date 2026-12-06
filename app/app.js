@@ -138,7 +138,7 @@ function notices() {
   if (!D.products.length) list.push({ type: 'q', cam: true, html: '<p><b>まずはレシピを1枚撮影してください</b></p><p class="k">' + CAMTXT + 'で手書きのレシピを撮影すると、ここに原価と食品表示の案が表示されます</p>' });
   return list;
 }
-// 組み合わせて1個にする(生ドラ = 生地 + 生クリーム + 餡)。撮った配合は「〇〇の生地」(半製品)になる
+// 組み合わせて1個にする(生ドラ = 生地 + 生クリーム + 餡)。撮った配合は「〇〇の生地」(仕込み品)になる
 function composeHtml(p) {
   const fromMode = !p.composed, partName = p.name + 'の生地';
   const rows = fromMode ? [[partName, ''], ['', ''], ['', '']] : p.rows.map(r => [r.name, r.grams]);
@@ -146,10 +146,10 @@ function composeHtml(p) {
   return `<div style="margin-top:12px"><button class="btn ghost" type="button" data-cmp-open="${esc(p.name)}">${fromMode ? '生地・クリーム・餡を組み合わせて1個にする' : '組み合わせを編集'}</button>
     <div class="cmp card" data-cmp="${esc(p.name)}" data-from="${fromMode ? 1 : ''}" hidden style="margin-top:8px">
     <p class="k" style="margin:0 0 8px">${fromMode ? `撮った配合を「生地」として使い、1個に使う量で「${esc(p.name)}」を作り直します。生地は焼く前の重さで(皮2枚なら2枚分)。` : '1個に使うものと量を直します。'}</p>
-    ${fromMode ? `<label class="k">撮った配合の新しい名前(半製品になります)<input class="cmp-part" value="${esc(partName)}" style="width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px"></label>` : ''}
+    ${fromMode ? `<label class="k">撮った配合の新しい名前(仕込み品になります)<input class="cmp-part" value="${esc(partName)}" style="width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px"></label>` : ''}
     <div class="cmp-rows">${rows.map((r, j) => row(r[0], r[1], j === 0, ['', '例 生クリーム', '例 粒あん'][j])).join('')}</div>
     <div class="ask"><button class="btn ghost sm" type="button" data-cmp-add>＋ 行を追加</button><button class="btn" type="button" data-cmp-go>${fromMode ? 'この内容で作成' : '編集を保存'}</button></div>
-    <p class="k" style="margin:8px 0 0">餡やクリームも、配合を撮影すると半製品として選択できます。単価が未登録の材料は、後から単価を入力すると原価に反映されます。</p></div></div>`;
+    <p class="k" style="margin:8px 0 0">餡やクリームも、配合を撮影すると仕込み品として選択できます。単価が未登録の材料は、後から単価を入力すると原価に反映されます。</p></div></div>`;
 }
 function bindCompose(root) {
   if (!document.getElementById('cmp-list')) document.body.insertAdjacentHTML('beforeend', '<datalist id="cmp-list"></datalist>');
@@ -1029,11 +1029,12 @@ function renderHowto() {
   }
   const p = sel, canCost = !noMoney() && p.batch_cost != null;
   box.innerHTML = `<div class="card" style="grid-column:1/-1">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="howto-back">← 一覧に戻る</button><b style="font-size:18px">${esc(p.name)}</b></div>${trProdHtml(p)}
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="howto-back">← 一覧に戻る</button><b style="font-size:18px">${esc(p.name)}</b><button class="btn" type="button" id="howto-cook" style="margin-left:auto">作る(厨房向けの表示)</button></div>${trProdHtml(p)}
     <div class="set" style="margin-top:12px"><span class="k">仕込み量</span><input id="hq" inputmode="numeric" placeholder="例 60"><span class="k">${U}分</span><button class="btn ghost" type="button" id="hq-go">分量を計算</button></div><div id="hq-out"></div>
     ${(p.steps || []).length ? `<ol class="steps" style="margin-top:12px">${p.steps.map((st, si) => `<li>${esc(st)}${(p.simgs || [])[si] ? `<div><img class="stimg" data-img="${esc(p.simgs[si])}" alt="手順${si + 1}の写真"></div>` : ''}</li>`).join('')}</ol>` : '<p class="k" style="margin-top:12px">手順は登録されていません。' + (noMoney() ? '店主にご相談ください。' : '「原価」の商品画面から登録できます。') + '</p>'}
   </div>`;
   $('howto-back').onclick = () => { howtoSel = null; renderHowto(); };
+  $('howto-cook').onclick = () => cookOpen(p.name);
   if ($('tr-read')) $('tr-read').onclick = () => trAct({ op: 'read', target: p.name });
   if ($('tr-q')) $('tr-q').onclick = () => trStart(p.name);
   $('hq-go').onclick = () => {
@@ -1552,7 +1553,7 @@ function renderCost() {
   const key = sortKey === 'new' ? 'upd' : sortKey === 'est' ? 'sure' : sortKey;
   list.sort((a, b) => { if ((a.kind === 'part') !== (b.kind === 'part')) return (a.kind === 'part') - (b.kind === 'part'); const va = key === 'name' ? a.name : key === 'cat' ? (a.cat || '') : prodVals(a)[key], vb = key === 'name' ? b.name : key === 'cat' ? (b.cat || '') : prodVals(b)[key]; if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1; return (typeof va === 'string' ? va.localeCompare(vb, 'ja') : va - vb) * (sortKey === 'est' ? 1 : dir); });
   const goods = D.products.filter(p => p.kind !== 'part'), nUp = goods.filter(p => prodVals(p).diff > 0).length, nWarn = goods.filter(p => { const v = prodVals(p); return v.rate != null && v.rate > tg(p); }).length, nNa = goods.filter(p => p.unknown.length || (p.noWeight || []).length).length, nPart = D.products.length - goods.length;
-  chips.innerHTML = [['all', 'すべて'], ['up', `値上がり ${nUp}`], ['warn', `目標より高い ${nWarn}`], ['na', `原価未設定の材料 ${nNa}`], ['part', `半製品 ${nPart}`]].map(([k, l]) => `<button class="chip" type="button" data-cf="${k}" aria-pressed="${costFilt === k}">${l}</button>`).join('');
+  chips.innerHTML = [['all', 'すべて'], ['up', `値上がり ${nUp}`], ['warn', `目標より高い ${nWarn}`], ['na', `原価未設定の材料 ${nNa}`], ['part', `仕込み品 ${nPart}`]].map(([k, l]) => `<button class="chip" type="button" data-cf="${k}" aria-pressed="${costFilt === k}">${l}</button>`).join('');
   chips.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { costFilt = b.dataset.cf; renderCost(); });
   const money = !noMoney();
   const cols = COST_COLS.filter(([k]) => money || !['cost', 'diff', 'price', 'rate', 'gp'].includes(k)).map(([k, l]) => [k, k === 'cost' ? `1${U}の原価` : k === 'gp' ? `粗利/${U}` : l]);
@@ -1561,7 +1562,7 @@ function renderCost() {
     const v = prodVals(p), img = (p.simgs || [])[0];
     return `<tr data-p="${esc(p.name)}" class="${p.name === prodSel ? 'sel' : ''} ${p.kind === 'part' ? 'part' : ''}">${cols.map(([k]) => {
       if (k === 'name') return `<td><span class="th"><i>${img ? `<img class="stimg" data-img="${esc(img)}" alt="">` : esc(p.name.slice(0, 1))}</i><b>${esc(p.name)}</b>${p.label && p.label.check.length ? ' <span class="k">※</span>' : ''}</span></td>`;
-      if (k === 'cat') return `<td>${p.kind === 'part' ? '<span class="k">半製品</span>' : esc(p.cat || '—')}</td>`;
+      if (k === 'cat') return `<td>${p.kind === 'part' ? '<span class="k">仕込み品</span>' : esc(p.cat || '—')}</td>`;
       if (k === 'cost') return `<td class="n">${v.cost != null ? `<b>${v.cost.toFixed(1)}</b><span class="k">円${PU(p) !== U ? '/' + esc(PU(p)) : ''}</span>` : `<span class="k">${p.kind === 'part' ? yen(p.batch_cost) + '/仕込み' : '1' + esc(PU(p)) + 'の重さ待ち'}</span>`}</td>`;
       if (k === 'diff') return `<td class="n ${v.diff > 0 ? 'up' : v.diff < 0 ? 'dn' : ''}">${fmtDiff(v.diff)}</td>`;
       if (k === 'price') return `<td class="n">${v.price ? yen(v.price) : '<span class="k">未設定</span>'}</td>`;
@@ -1711,17 +1712,18 @@ function renderPdet() {
   const rows = p.rows.map((r, i) => {
     const m = matOf(r), al = m ? (m.allergens || []) : [];
     const amt = r.grams == null ? `<b>${(Math.round(r.qty * f * 10) / 10)}<small>${esc(r.unit)}</small></b>` : `<b>${fq(r.grams * f).replace(/(kg|g)$/, '<small>$1</small>')}</b>`;
-    return `<div class="row"><span>${esc(r.name)}${r.src === 'part' ? ' <span class="k">半製品</span>' : ''}${al.length ? `<span class="alg">${al.map(esc).join('・')}</span>` : ''}${r.src === 'est' ? '<span class="est">仮</span>' : r.src === 'unknown' ? '<span class="est" style="color:var(--warn)">材料未登録</span>' : ''}</span>${amt}<span></span></div>`;
+    return `<div class="row"><span>${esc(r.name)}${r.src === 'part' ? ' <span class="k">仕込み品</span>' : ''}${al.length ? `<span class="alg">${al.map(esc).join('・')}</span>` : ''}${r.src === 'est' ? '<span class="est">仮</span>' : r.src === 'unknown' ? '<span class="est" style="color:var(--warn)">材料未登録</span>' : ''}</span>${amt}<span></span></div>`;
   }).join('');
   const total = p.batch_grams ? fq(p.batch_grams * f) : '';
   const steps = (p.steps || []).map((t, i) => `<li><span>${esc(t)}${(p.simgs || [])[i] ? `<div><img class="stimg" data-img="${esc(p.simgs[i])}" alt="手順${i + 1}の写真" style="max-width:220px;border-radius:8px;margin-top:6px"></div>` : ''}</span><span></span></li>`).join('');
   box.innerHTML = `<div class="hd2"><h2>${esc(p.name)} <span class="k">${esc(p.part || p.cat || '')}</span></h2><div class="row" style="gap:8px;flex-wrap:wrap">${(() => { const u = lastUndo(); return u && u.kind === 'undo' && u.product === p.name ? `<button class="undo-btn" type="button" id="pdet-undo" title="元に戻す: ${esc(u.label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>元に戻す</span></button>` : ''; })()}${canEdit ? '<button class="btn" type="button" id="pdet-edit">編集する</button>' : ''}<button class="btn ghost" type="button" id="mk-open">レシピ票<span class="mkx">(製造モード)</span></button><button class="pdx" type="button" id="pdet-x" aria-label="閉じる">×</button></div></div>
-    <div class="rv"><div class="pic"><div class="img">${img ? `<img class="stimg" data-img="${esc(img)}" alt="${esc(p.name)}">` : esc(p.name)}</div><div class="cap">${p.kind === 'part' ? '半製品' : esc(p.cat || '分類なし')} ・ 1回の仕込み ${per ? per + U : (p.batch_grams ? fq(p.batch_grams) : '—')}${p.pw ? ` ・ 1${U} ${p.pw}g` : ''}</div><div class="btns"><button class="btn ghost sm" type="button" id="pdet-photo">写真を撮影・追加</button>${p.kind !== 'part' ? `<button class="btn ghost sm" type="button" id="pdet-label">食品表示</button>` : ''}</div></div>
+    <div class="rv"><div class="pic"><div class="img">${img ? `<img class="stimg" data-img="${esc(img)}" alt="${esc(p.name)}">` : esc(p.name)}</div><div class="cap">${p.kind === 'part' ? '仕込み品' : esc(p.cat || '分類なし')} ・ 1回の仕込み ${per ? per + U : (p.batch_grams ? fq(p.batch_grams) : '—')}${p.pw ? ` ・ 1${U} ${p.pw}g` : ''}</div><div class="btns"><button class="btn ghost sm" type="button" id="pdet-photo">写真を撮影・追加</button>${p.kind !== 'part' ? `<button class="btn ghost sm" type="button" id="pdet-label">食品表示</button>` : ''}</div></div>
     <div class="ml"><div class="mh"><span>材料</span>${qn}</div>${rows}${total ? `<div class="row sub"><span>合計(${per ? n + U : '1仕込み'}分)</span><b style="font-size:16px">${total}</b><span></span></div>` : ''}<div class="row sub"><span>アレルゲン</span><span style="font-weight:500;font-size:13px">${algs.length ? algs.map(esc).join('・') : 'なし'}</span><span></span></div></div></div>
     <datalist id="mat-names">${matOpts()}</datalist>
-    <div class="steps2"><h3>作り方</h3>${(p.steps || []).length ? `<ol>${steps}</ol>` : '<p class="k" style="margin:0">まだ手順がありません。</p>'}</div>
+    ${partPanel(p, canEdit)}    <div class="steps2"><h3 style="display:flex;align-items:center;gap:10px">作り方${(p.steps || []).length || (p.rows || []).length ? '<button class="btn sm" type="button" id="pdet-cook">作る(厨房向けの表示)</button>' : ''}</h3>${(p.steps || []).length ? `<ol>${steps}</ol>` : '<p class="k" style="margin:0">まだ手順がありません。</p>'}</div>
     <details class="setd"><summary>その他の設定(提供方法・税率・単価が未登録の材料・組み合わせ・削除)</summary><div id="pdet-set"></div></details>`;
-  bindStepImgs(box);
+  bindStepImgs(box); bindPartPanel(box, p);
+  if ($('pdet-cook')) $('pdet-cook').onclick = () => cookOpen(p.name, { f: prodN && p.pieces ? prodN / p.pieces : null });
   $('pdet-x').onclick = pdetClose;
   if ($('pdet-undo')) $('pdet-undo').onclick = () => costUndo();
   if ($('pdet-bk')) $('pdet-bk').onclick = async () => {
@@ -1761,7 +1763,7 @@ function openMk(p) {
     const rows = p.rows, tot = (p.batch_cost || 0) * mul, pp = p.per_piece, price = p.price, ex = price ? price / (1 + (p.serve === 'eatin' ? 10 : 8) / 100) : null;
     const sheet = `<div class="rsheet${money ? '' : ' nomoney'}"><div class="head"><div>料理名</div><div><b>${esc(p.name)}</b></div><div>取り数</div><div>${per ? per * mul + U + '(1仕込み×' + mul + ')' : '1仕込み×' + mul}${p.pw ? ' ・ 1' + U + ' ' + p.pw + 'g' : ''}</div><div class="m">売価</div><div class="m">${price ? yen(price) + '(税込)' : '未設定'}</div><div class="m">原価</div><div class="m">${pp != null ? pp.toFixed(1) + '円 /' + U + '(1仕込み ' + yen(p.batch_cost) + ')' : yen(p.batch_cost) + '/仕込み'}</div><div class="m">原価率</div><div class="m">${pp != null && ex ? Math.round(pp / ex * 1000) / 10 + '%(税抜)' : '—'}</div></div>
       <table><thead><tr><th style="width:38%">材料名</th><th style="width:18%">分量</th><th class="money" style="width:16%">原体価格</th><th class="money" style="width:14%">価格</th><th>備考</th></tr></thead><tbody>
-      ${rows.map(r => { const m = D.materials.find(x => x.name === (r.which || r.name) || x.name === r.name); const amt = r.grams == null ? (Math.round(r.qty * mul * 10) / 10) + esc(r.unit) : fq(r.grams * mul); const ppg = m && m.ppg ? Math.round(m.ppg * 10000) / 10 + '円/kg' : m && m.ppu ? m.ppu + '円/枚' : '—'; return `<tr><td>${esc(r.name)}${r.src === 'part' ? ' <span class="rem">(半製品)</span>' : ''}</td><td class="n">${amt}</td><td class="money" style="font-size:15px">${ppg}</td><td class="money n" style="font-size:18px">${r.cost != null ? Math.round(r.cost * mul) + '円' : '—'}</td><td class="rem">${r.src === 'est' ? '仮の単価' : r.src === 'unknown' ? '材料が未登録' : ''}</td></tr>`; }).join('')}
+      ${rows.map(r => { const m = D.materials.find(x => x.name === (r.which || r.name) || x.name === r.name); const amt = r.grams == null ? (Math.round(r.qty * mul * 10) / 10) + esc(r.unit) : fq(r.grams * mul); const ppg = m && m.ppg ? Math.round(m.ppg * 10000) / 10 + '円/kg' : m && m.ppu ? m.ppu + '円/枚' : '—'; return `<tr><td>${esc(r.name)}${r.src === 'part' ? ' <span class="rem">(仕込み品)</span>' : ''}</td><td class="n">${amt}</td><td class="money" style="font-size:15px">${ppg}</td><td class="money n" style="font-size:18px">${r.cost != null ? Math.round(r.cost * mul) + '円' : '—'}</td><td class="rem">${r.src === 'est' ? '仮の単価' : r.src === 'unknown' ? '材料が未登録' : ''}</td></tr>`; }).join('')}
       <tr class="gap"><td colspan="5"></td></tr>${(p.steps || []).length ? `<tr class="grp"><td>作り方</td><td></td><td class="money"></td><td class="money"></td><td class="rem"></td></tr>${p.steps.map((t, i) => `<tr><td colspan="5">${i + 1}. ${esc(t)}</td></tr>`).join('')}` : ''}
       <tr class="gap"><td colspan="5"></td></tr><tr class="gap"><td colspan="5"></td></tr></tbody></table></div>`;
     mk.innerHTML = `<div class="mkt"><h2>${esc(p.name)}</h2><div class="ctl"><span class="qty">${[1, 2, 3].map(q => `<button type="button" data-q="${q}" class="${q === mul ? 'on' : ''}">${q}仕込み</button>`).join('')}</span>${noMoney() ? '' : `<label class="tg"><input type="checkbox" id="mk-money"${money ? ' checked' : ''}>金額も見る</label>`}<button class="x" type="button" id="mk-print">印刷する</button><button class="x" type="button" id="mk-x">閉じる</button></div></div>${sheet}<p class="tip">紙のレシピ票と同じ並びです。通常は材料名と分量のみを表示します。「仕込み」の数に応じて分量が変わります。</p>`;
@@ -1788,7 +1790,7 @@ function renderCostCards(only) {
     if (p.price && p.per_piece != null) { const r = exRatio(p), tg = (p.guide || {}).target || 30; meta.push(`<span class="pill ${r > tg ? 'warn' : ''}">原価率(税抜) ${Math.round(r)}%${r > tg ? ' · 目標' + tg + '%超え' : ''}</span>`); }
     if (p.unknown.length) meta.push(`<span class="pill warn">単価が未登録の材料 ${p.unknown.length}(原価に含まれていません)</span>`);
     if ((p.noWeight || []).length) meta.push(`<span class="pill warn">1個の重さが未入力の材料 ${p.noWeight.length}(原価に含まれていません)</span>`);
-    const det = `<table>${p.rows.map(r => `<tr><td>${esc(r.name)} <span class="k">${r.grams == null ? (r.qty + esc(r.unit)) : r.grams.toLocaleString() + 'g'}</span>${r.src === 'est' ? ' <span class="pill warn">仮</span>' : r.src === 'unknown' ? ' <span class="pill warn">不明</span>' : r.src === 'noweight' ? ' <span class="pill warn">1個の重さ未登録</span>' : r.src === 'part' ? ' <span class="pill gray">半製品</span>' : ''}${r.which && r.src !== 'part' ? `<br><span class="k">→ ${esc(r.which)}${r.cands ? '(同じ種類が' + r.cands.length + '件あります。該当するものをご確認ください)' : ''}</span>` : ''}</td><td class="n">${r.cost == null ? '-' : yen1(r.cost)}</td></tr>`).join('')}<tr><td><b>1仕込み</b></td><td class="n"><b>${yen(p.batch_cost)}</b></td></tr></table>${p.unknown.length ? `<div style="margin-top:8px"><p class="k" style="margin:0 0 4px">単価が未登録の材料は、原価に含まれていません。分かるものだけ入力してください(請求書を撮影しても登録されます)。</p>${p.unknown.map(n => `<p style="margin:8px 0 0"><b>${esc(n)}</b></p>${unkForm(n)}`).join('')}</div>` : ''}${(p.noWeight || []).length ? `<div style="margin-top:8px"><p class="k" style="margin:0 0 4px">個数で記載された材料は、1個の重さを入力すると原価に含まれます。</p>${p.rows.filter(r => r.src === 'noweight').map(r => `<div class="set"><span class="k">${esc(r.name)} 1${esc(r.unit)}</span><input data-pgn="${esc(r.which || r.name)}" inputmode="decimal" placeholder="例 200" style="width:6em"><span class="k">g</span><button class="btn ghost" type="button" data-pgo="${esc(r.which || r.name)}">決定</button></div>`).join('')}</div>` : ''}
+    const det = `<table>${p.rows.map(r => `<tr><td>${esc(r.name)} <span class="k">${r.grams == null ? (r.qty + esc(r.unit)) : r.grams.toLocaleString() + 'g'}</span>${r.src === 'est' ? ' <span class="pill warn">仮</span>' : r.src === 'unknown' ? ' <span class="pill warn">不明</span>' : r.src === 'noweight' ? ' <span class="pill warn">1個の重さ未登録</span>' : r.src === 'part' ? ' <span class="pill gray">仕込み品</span>' : ''}${r.which && r.src !== 'part' ? `<br><span class="k">→ ${esc(r.which)}${r.cands ? '(同じ種類が' + r.cands.length + '件あります。該当するものをご確認ください)' : ''}</span>` : ''}</td><td class="n">${r.cost == null ? '-' : yen1(r.cost)}</td></tr>`).join('')}<tr><td><b>1仕込み</b></td><td class="n"><b>${yen(p.batch_cost)}</b></td></tr></table>${p.unknown.length ? `<div style="margin-top:8px"><p class="k" style="margin:0 0 4px">単価が未登録の材料は、原価に含まれていません。分かるものだけ入力してください(請求書を撮影しても登録されます)。</p>${p.unknown.map(n => `<p style="margin:8px 0 0"><b>${esc(n)}</b></p>${unkForm(n)}`).join('')}</div>` : ''}${(p.noWeight || []).length ? `<div style="margin-top:8px"><p class="k" style="margin:0 0 4px">個数で記載された材料は、1個の重さを入力すると原価に含まれます。</p>${p.rows.filter(r => r.src === 'noweight').map(r => `<div class="set"><span class="k">${esc(r.name)} 1${esc(r.unit)}</span><input data-pgn="${esc(r.which || r.name)}" inputmode="decimal" placeholder="例 200" style="width:6em"><span class="k">g</span><button class="btn ghost" type="button" data-pgo="${esc(r.which || r.name)}">決定</button></div>`).join('')}</div>` : ''}
       <div class="set"><span class="k">仕込み量</span><input id="sqty-${i}" inputmode="numeric" placeholder="例 60"><span class="k">${U}分</span><button class="btn ghost" type="button" data-scale="${i}">分量を出す</button></div><div id="sqout-${i}"></div>
       <div style="margin-top:12px"><b>作り方</b>${(p.steps || []).length ? `<ol class="steps">${p.steps.map((s, si) => `<li>${esc(s)}${(p.simgs || [])[si] ? `<div><img class="stimg" data-img="${esc(p.simgs[si])}" alt="手順${si + 1}の写真"><div><button class="btn ghost sm" type="button" data-imgdel="${i}:${si}">写真を消す</button></div></div>` : ` <button class="btn ghost sm" type="button" data-imgadd="${i}:${si}">写真を付ける</button>`}</li>`).join('')}</ol>` : ' <span class="k">未登録</span>'}
       <details><summary class="k" style="cursor:pointer">作り方の入力・編集(1行に1手順)</summary><textarea id="stp-${i}" rows="6" style="width:100%;margin-top:8px;font:inherit;font-size:16px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)" placeholder="例&#10;粉と砂糖を合わせる&#10;卵を混ぜて生地にする&#10;30gずつ包んで焼く">${esc((p.steps || []).join('\n'))}</textarea><div class="ask" style="margin-top:8px"><button class="btn ghost sm" type="button" data-steps="${i}">作り方を保存</button></div></details></div>
@@ -1800,7 +1802,7 @@ function renderCostCards(only) {
       ${noMoney() || p.kind === 'part' ? '' : composeHtml(p)}
       ${noMoney() ? '' : `<div style="margin-top:16px;text-align:right"><button class="btn ghost sm" type="button" data-delprod="${esc(p.name)}" style="color:var(--warn);border-color:var(--warn)">この商品を削除</button></div>`}`;
     const isOpen = open.has(p.name);
-    const ph = p.kind === 'part' && !partHead ? (partHead = true, '<div style="grid-column:1/-1;margin-top:8px"><b>生地・餡などの半製品</b> <span class="k">商品ではなく、他のレシピの材料として使うものです。AIに「〇〇は商品」と入力すると、商品に戻せます</span></div>') : '';
+    const ph = p.kind === 'part' && !partHead ? (partHead = true, '<div style="grid-column:1/-1;margin-top:8px"><b>生地・餡などの仕込み品</b> <span class="k">商品ではなく、他のレシピの材料として使うものです。AIに「〇〇は商品」と入力すると、商品に戻せます</span></div>') : '';
     return ph + `<div class="card prod" data-name="${esc(p.name)}"><div class="hd" role="button" tabindex="0" aria-expanded="${isOpen}" data-toggle>${avatar(p.name)}<span class="nm">${esc(p.name)} <span class="k">${esc(p.part)}</span></span><span class="k">${p.sure}% 確定</span></div>${head}<div class="meta">${meta.join('')}</div><div class="bar" aria-label="請求書で確認済みの割合 ${p.sure}%" title="請求書で確認済みの割合 ${p.sure}%"><i style="width:${p.sure}%"></i></div><div class="detail" ${isOpen ? '' : 'hidden'}>${det}</div></div>`;
   }).join('');
   bindUnk(box); bindCompose(box);
@@ -1901,12 +1903,146 @@ function lblNotes(L) {
   return n;
 }
 const ALLG_ALL = ['卵', '乳', '小麦', 'えび', 'かに', 'くるみ', 'そば', '落花生', 'カシューナッツ', 'アーモンド', 'あわび', 'いか', 'いくら', 'オレンジ', 'キウイフルーツ', '牛肉', 'ごま', 'さけ', 'さば', '大豆', '鶏肉', 'バナナ', '豚肉', 'マカダミアナッツ', 'もも', 'やまいも', 'りんご', 'ゼラチン'];
+// 12/6 作る画面(厨房向け): 1工程ずつ大きな字で。画面の左側を押すと戻る、右側を押すと次へ。お金は出さない
+let COOK = null, cookWake = null, cookAudio = null;
+const cookFmt = v => v >= 100 ? Math.round(v).toLocaleString('ja-JP') : v >= 10 ? (Math.round(v * 10) / 10).toString() : (Math.round(v * 100) / 100).toString();
+function cookRows(p, f) {
+  return (p.rows || []).map(r => {
+    const q = Number(r.q) || 0, u = r.u || 'g', g = Number(r.grams) || 0;
+    const amt = q ? cookFmt(q * f) + (u === 'g' || u === 'ml' || u === 'kg' ? u : ' ' + u) : g ? cookFmt(g * f) + 'g' : '';
+    return { name: r.name, amt, g: g * f, part: r.src === 'part' ? (r.which || r.name) : '' };
+  });
+}
+// 工程の文に出てくる材料(名前が文に含まれるもの)
+const cookStepMats = (rows, t) => rows.filter(r => r.name && r.name.length >= 2 && t.includes(r.name));
+// 工程の文の時間(「20分蒸す」「1時間寝かせる」「30秒」)
+function cookTime(t) {
+  const m = String(t).match(/(\d+(?:\.\d+)?)\s*(時間|分(?![立けの目割])|秒)(?:\s*(?:〜|~|-|から)\s*\d+\s*(?:時間|分|秒))?/); if (!m) return 0;   // 「8分立て」「3分の1」は時間ではない
+  const v = Number(m[1]); return Math.round(m[2] === '時間' ? v * 3600 : m[2] === '分' ? v * 60 : v);
+}
+async function cookWakeOn() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') cookWake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+function cookBeep() {
+  try { if (!cookAudio) cookAudio = new (window.AudioContext || window.webkitAudioContext)(); const a = cookAudio, t0 = a.currentTime;
+    for (let i = 0; i < 6; i++) { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.0001, t0 + i * 0.5); g.gain.exponentialRampToValueAtTime(0.5, t0 + i * 0.5 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.5 + 0.35); o.start(t0 + i * 0.5); o.stop(t0 + i * 0.5 + 0.4); }
+  } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {}
+}
+function cookOpen(name, opts) {
+  const p = D.products.find(x => x.name === name); if (!p) return;
+  if (!COOK) { COOK = { stack: [], timers: [] }; try { if (!cookAudio) cookAudio = new (window.AudioContext || window.webkitAudioContext)(); cookAudio.resume && cookAudio.resume(); } catch (e) {} cookWakeOn(); document.addEventListener('visibilitychange', cookVis); }
+  COOK.cur = { name, step: -1, f: (opts && opts.f) || null, need: (opts && opts.need) || null, done: {} };
+  if (COOK.cur.need) { const pg = p.done_g || (p.rows || []).reduce((a, r) => a + (Number(r.grams) || 0), 0); COOK.cur.f = pg ? COOK.cur.need / pg : 1; }
+  cookDraw();
+}
+function cookVis() { if (document.visibilityState === 'visible' && COOK) cookWakeOn(); }
+function cookClose() {
+  if (COOK) (COOK.timers || []).forEach(t => clearInterval(t.iv));
+  COOK = null; const ov = $('cook'); if (ov) ov.remove();
+  try { cookWake && cookWake.release(); } catch (e) {} cookWake = null; document.removeEventListener('visibilitychange', cookVis);
+  document.body.style.overflow = '';
+}
+function cookTimerBar() {
+  const T = (COOK && COOK.timers) || []; if (!T.length) return '';
+  return `<div class="ck-timers">${T.map((t, i) => { const left = Math.max(0, Math.round((t.end - Date.now()) / 1000)); return `<button type="button" class="ck-tm${left ? '' : ' ring'}" data-tm="${i}">${esc(t.label)} ${left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '時間です(押して止める)'}</button>`; }).join('')}</div>`;
+}
+function cookDraw() {
+  const C = COOK && COOK.cur; if (!C) return; const p = D.products.find(x => x.name === C.name); if (!p) { cookClose(); return; }
+  let ov = $('cook'); if (!ov) { ov = document.createElement('div'); ov.id = 'cook'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); document.body.appendChild(ov); document.body.style.overflow = 'hidden'; }
+  const steps = p.steps || [], per = p.pieces || null, UU = PU(p), crumb = COOK.stack.map(s => esc(s.name) + ' › ').join('');
+  const head = `<div class="ck-head"><div class="ck-tt"><span class="k">${crumb}</span><b>${esc(p.name)}</b>${p.kind === 'part' ? ' <span class="pill gray">仕込み品</span>' : ''}${C.step >= 0 ? `<span class="ck-no">${C.step === 0 ? '材料の準備' : `工程 ${C.step} / ${steps.length}`}</span>` : ''}</div><button type="button" class="ck-x" data-ckx>${COOK.stack.length ? '元のレシピに戻る' : '終了'}</button></div>${cookTimerBar()}`;
+  // 作る量を選ぶ
+  if (C.step < 0) {
+    const opts = per ? [...new Set([Math.round(per / 2), per, per * 2, per * 3].filter(v => v > 0))] : [];
+    ov.innerHTML = head + `<div class="ck-body ck-start"><h2>作る量を選んでください</h2>
+      ${C.need ? `<p class="ck-big">${cookFmt(C.need)}g 分</p><p class="k">元のレシピで使う量です</p>` : per ? `<div class="ck-qs">${opts.map(v => `<button type="button" class="ck-q${C.f && Math.abs(C.f * per - v) < 0.01 ? ' on' : ''}" data-q="${v}">${v}${esc(UU)}</button>`).join('')}</div>
+        <label class="ck-in">ほかの数<input id="ck-n" inputmode="numeric" placeholder="例 60" value="${C.f ? Math.round(C.f * per) : ''}">${esc(UU)}分</label>` : `<div class="ck-qs">${[0.5, 1, 2, 3].map(v => `<button type="button" class="ck-q${C.f === v ? ' on' : ''}" data-f="${v}">${v === 1 ? '1回の仕込み' : v + '倍'}</button>`).join('')}</div>`}
+      <button type="button" class="ck-go" data-ckgo>始める</button>
+      <p class="k" style="margin-top:16px">画面の右側を押すと次の工程、左側を押すと前の工程に移ります。作っている間は画面が暗くなりません。</p></div>`;
+    ov.querySelectorAll('[data-q]').forEach(b => b.onclick = e => { e.stopPropagation(); C.f = Number(b.dataset.q) / per; cookDraw(); });
+    ov.querySelectorAll('[data-f]').forEach(b => b.onclick = e => { e.stopPropagation(); C.f = Number(b.dataset.f); cookDraw(); });
+    const go = ov.querySelector('[data-ckgo]'); go.onclick = e => { e.stopPropagation(); const ni = $('ck-n'); if (ni && ni.value.trim() && per) C.f = Number(ni.value) / per; if (!C.f) C.f = 1; C.step = 0; cookDraw(); };
+    cookBindCommon(ov); return;
+  }
+  const rows = cookRows(p, C.f || 1), amtLine = per && C.f ? `${Math.round(C.f * per)}${esc(UU)}分` : C.need ? `${cookFmt(C.need)}g分` : `${C.f || 1}倍`;
+  const matList = list => `<ul class="ck-mats">${list.map(r => { const k = r.name; return `<li class="${C.done[k] ? 'done' : ''}" data-mat="${esc(k)}"><span class="ck-ck">${C.done[k] ? '✓' : ''}</span><span class="ck-mn">${esc(r.name)}</span><span class="ck-ma">${esc(r.amt)}</span>${r.part ? `<button type="button" class="ck-sub" data-sub="${esc(r.part)}" data-g="${r.g}">この仕込み品を作る</button>` : ''}</li>`; }).join('')}</ul>`;
+  let body;
+  if (C.step === 0) body = `<div class="ck-body"><h2>材料の準備 <span class="k">(${amtLine})</span></h2>${rows.length ? matList(rows) : '<p class="k">材料が登録されていません。</p>'}<p class="k">用意した材料を押すと、チェックが付きます。</p></div>`;
+  else if (C.step <= steps.length) {
+    const t = steps[C.step - 1], ms = cookStepMats(rows, t), sec = cookTime(t), img = (p.simgs || [])[C.step - 1];
+    body = `<div class="ck-body ck-step${img ? ' has-img' : ''}"><div class="ck-txt">${esc(t)}</div>${img ? `<div class="ck-img"><img class="stimg" data-img="${esc(img)}" alt="工程${C.step}の写真"></div>` : ''}
+      ${ms.length ? `<div class="ck-use"><b>この工程で使う材料</b>${matList(ms)}</div>` : ''}
+      ${sec ? (COOK.timers.some(x => x.label === `${p.name} 工程${C.step}` && !x.rung) ? '<p class="k" style="font-size:18px;margin:0">この工程のタイマーが動いています(上に残り時間)</p>' : `<button type="button" class="ck-timer" data-sec="${sec}">${sec >= 60 ? Math.round(sec / 60) + '分' : sec + '秒'}のタイマーを始める</button>`) : ''}</div>`;
+  } else body = `<div class="ck-body ck-end"><h2>${esc(p.name)}の工程は以上です</h2><p class="ck-big">${amtLine}</p><button type="button" class="ck-go" data-ckfin>${COOK.stack.length ? '元のレシピに戻る' : '終了する'}</button></div>`;
+  const nav = `<div class="ck-nav"><span>${C.step > 0 ? '◀ 前へ' : ''}</span><span class="ck-dots">${[0, ...steps.map((_, i) => i + 1)].map(i => `<i class="${i === C.step ? 'on' : ''}"></i>`).join('')}</span><span>${C.step <= steps.length ? '次へ ▶' : ''}</span></div>`;
+  ov.innerHTML = head + body + nav;
+  bindStepImgs(ov);
+  ov.querySelectorAll('[data-mat]').forEach(li => li.onclick = e => { e.stopPropagation(); const k = li.dataset.mat; C.done[k] = !C.done[k]; cookDraw(); });
+  ov.querySelectorAll('[data-sub]').forEach(b => b.onclick = e => { e.stopPropagation(); COOK.stack.push(C); cookOpen(b.dataset.sub, { need: Number(b.dataset.g) || null }); });
+  ov.querySelectorAll('[data-sec]').forEach(b => b.onclick = e => { e.stopPropagation(); const sec = Number(b.dataset.sec), label = `${p.name} 工程${C.step}`; const t = { label, end: Date.now() + sec * 1000, rung: false }; t.iv = setInterval(() => { if (!COOK) return; if (!t.rung && Date.now() >= t.end) { t.rung = true; cookBeep(); toast(label + 'の時間です'); } const bar = ov.querySelector('.ck-timers'); if (bar) bar.outerHTML = cookTimerBar(); else if (COOK.timers.length) ov.querySelector('.ck-head').insertAdjacentHTML('afterend', cookTimerBar()); cookBindTimers(ov); }, 1000); COOK.timers.push(t); cookDraw(); });
+  const fin = ov.querySelector('[data-ckfin]'); if (fin) fin.onclick = e => { e.stopPropagation(); cookBack(); };
+  cookBindCommon(ov);
+  // 画面の左側で戻る、右側で次へ(ボタン・材料を押したときは除く)
+  ov.querySelector('.ck-body').parentElement.onclick = e => {
+    if (e.target.closest('button,a,input,li,label,.ck-head,.ck-timers')) return;
+    const x = e.clientX / window.innerWidth;
+    if (x < 0.35) { if (C.step > 0) { C.step--; cookDraw(); } } else if (C.step <= steps.length) { C.step++; cookDraw(); }
+  };
+}
+function cookBindTimers(ov) { ov.querySelectorAll('[data-tm]').forEach(b => b.onclick = e => { e.stopPropagation(); const t = COOK.timers[Number(b.dataset.tm)]; if (!t) return; if (Date.now() < t.end && !confirmIn(b)) return; clearInterval(t.iv); COOK.timers.splice(Number(b.dataset.tm), 1); cookDraw(); }); }
+// タイマーを途中で止めるときは、同じボタンをもう一度押す(誤って触れたときに止まらないように)
+function confirmIn(b) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'もう一度押すとタイマーを止めます'; setTimeout(() => { delete b.dataset.sure; }, 3000); return false; }
+function cookBack() { if (!COOK) return; if (COOK.stack.length) { COOK.cur = COOK.stack.pop(); cookDraw(); } else cookClose(); }
+function cookBindCommon(ov) {
+  const x = ov.querySelector('[data-ckx]'); if (x) x.onclick = e => { e.stopPropagation(); cookBack(); };
+  cookBindTimers(ov);
+}
+document.addEventListener('keydown', e => { if (!COOK || !COOK.cur || COOK.cur.step < 0) return; const p = D.products.find(x => x.name === COOK.cur.name); if (!p) return; if (e.key === 'ArrowRight' && COOK.cur.step <= (p.steps || []).length) { COOK.cur.step++; cookDraw(); } else if (e.key === 'ArrowLeft' && COOK.cur.step > 0) { COOK.cur.step--; cookDraw(); } else if (e.key === 'Escape') cookBack(); });
+// 12/6 仕込み品: この仕込み品を使っている商品(仕込み品を通して使っているものも)と、できあがりの量
+function partUsers(name) {
+  const direct = n => D.products.filter(q => (q.rows || []).some(r => r.src === 'part' && r.which === n)).map(q => q.name);
+  const out = [], seen = new Set([name]), q = [[name, 0]];
+  while (q.length) { const [n, dp] = q.shift(); if (dp > 4) continue; direct(n).forEach(m => { if (seen.has(m)) return; seen.add(m); const pr = D.products.find(x => x.name === m); out.push({ name: m, via: n === name ? '' : n, part: pr && pr.kind === 'part' }); if (pr && pr.kind === 'part') q.push([m, dp + 1]); }); }
+  return out;
+}
+function partPanel(p, canEdit) {
+  const loop = (p.loop || []).length ? `<div class="card" style="border-color:var(--warn);margin:12px 0"><b style="color:var(--warn)">仕込み品の入れ方を確認してください</b><p class="k" style="margin:4px 0 0">「${(p.loop || []).map(esc).join('」「')}」の中に「${esc(p.name)}」が入っているため、計算できません(互いに入れ合う形になっています)。どちらかの材料から外してください。</p></div>` : '';
+  if (p.kind !== 'part') return loop;
+  const us = partUsers(p.name), raw = (p.rows || []).reduce((a, r) => a + (Number(r.grams) || 0), 0);
+  const keep = p.done_g && raw ? Math.round(p.done_g / raw * 1000) / 10 : null;
+  return loop + `<div class="part-pn card" style="margin:12px 0"><h3 style="margin:0 0 8px;font-size:15px">仕込み品</h3>
+    <div class="set-row" style="margin:0"><span>できあがりの量<br><span class="k">炊いたり焼いたりしたあとの重さ。入れると、減った分を含めて1gあたりの原価と表示を計算します(材料の合計 ${Math.round(raw).toLocaleString('ja-JP')}g${keep ? `・残る割合 ${keep}%` : ''})</span></span>
+      ${canEdit ? `<span style="display:flex;gap:6px;align-items:center"><input id="pt-done" inputmode="decimal" value="${p.done_g || ''}" placeholder="例 4500" style="width:7em"><span class="k">g</span><button class="btn ghost sm" type="button" id="pt-done-save">保存</button></span>` : `<b>${p.done_g ? p.done_g.toLocaleString('ja-JP') + 'g' : '未設定'}</b>`}</div>
+    <div style="margin-top:10px"><b style="font-size:13px">この仕込み品を使っている商品</b> <span class="k">${us.length}件</span>
+      ${us.length ? `<ul class="pt-users">${us.map(u => `<li><button type="button" class="lnk" data-pgo="${esc(u.name)}">${esc(u.name)}</button>${u.part ? ' <span class="pill gray">仕込み品</span>' : ''}${u.via ? ` <span class="k">(「${esc(u.via)}」を通して)</span>` : ''}</li>`).join('')}</ul><p class="k" style="margin:4px 0 0">材料の値段や配合を変えると、これらの商品の原価と食品表示がまとめて変わります。</p>` : '<p class="k" style="margin:4px 0 0">まだどの商品にも使われていません。商品のレシピの材料に「' + esc(p.name) + ' 30g」のように入れると使えます。</p>'}</div></div>`;
+}
+function bindPartPanel(box, p) {
+  const sv = box.querySelector('#pt-done-save');
+  if (sv) sv.onclick = () => setValueX({ field: 'partdone', product: p.name, value: box.querySelector('#pt-done').value.trim() });
+  box.querySelectorAll('[data-pgo]').forEach(b => b.onclick = () => { prodSel = b.dataset.pgo; renderCost(); });
+}
 // 包装の種類の入力行(包装・内容量・JAN)
-const packRow = (k, i) => `<div class="pkrow" style="display:grid;grid-template-columns:1.2fr 1fr 1.6fr auto;gap:8px;margin-bottom:8px">
+const packRow = (k, i) => `<div class="pkrow" style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed var(--line)">
   <input class="pk-name" placeholder="例 4個入り袋" value="${esc(k.name || '')}" aria-label="包装${i + 1}の名前">
   <input class="pk-ct" placeholder="例 4個" value="${esc(k.content || '')}" aria-label="包装${i + 1}の内容量">
-  <input class="pk-jan" inputmode="numeric" placeholder="JAN(13桁)" value="${esc(k.jan || '')}" aria-label="包装${i + 1}のJANコード">
-  <button class="btn ghost pk-del" type="button" aria-label="この包装を消す" style="padding:0 12px">×</button></div>`;
+  <button class="btn ghost pk-del" type="button" aria-label="この包装を消す" style="padding:0 12px">×</button>
+  <span style="grid-column:1/-1;display:flex;gap:6px;min-width:0"><input class="pk-jan" inputmode="numeric" placeholder="JANコード(13けた)" value="${esc(k.jan || '')}" aria-label="包装${i + 1}のJANコード" style="min-width:0;flex:1">${(D.shopInfo || {}).janPrefix ? '<button class="btn ghost sm pk-gen" type="button" style="white-space:nowrap">番号を作る</button>' : ''}</span></div>`;
+// 12/6 JANコードの番号づくり。事業者コード(GS1 Japanから貸与)の続きに、商品アイテムコード(10けた→2けた・9けた→3けた・7けた→5けた)と
+// チェックデジット(最後の1けた)を付けて13けたにする。一度使った番号(販売をやめた商品のものを含む)は使わない
+const janCd = d12 => { let t = 0; for (let i = 0; i < 12; i++) t += +d12[i] * (i % 2 ? 3 : 1); return String((10 - t % 10) % 10); };
+const janCap = pre => Math.pow(10, 12 - String(pre || '').length);
+function janNext(pre, taken) {
+  const n = 12 - pre.length, used = Object.assign({}, (D.shopInfo || {}).janUsed || {}); (taken || []).forEach(j => used[j] = 1);
+  for (let i = 1; i < Math.pow(10, n); i++) { const d12 = pre + String(i).padStart(n, '0'), c = d12 + janCd(d12); if (!used[c]) return c; }
+  return '';
+}
+function janGuide() {
+  const pre = (D.shopInfo || {}).janPrefix;
+  if (pre) { const used = Object.keys((D.shopInfo || {}).janUsed || {}).filter(j => j.startsWith(pre)).length; return `<p class="k" style="margin:4px 0 0">事業者コード ${esc(pre)}(${pre.length}けた): 作れる番号は${janCap(pre).toLocaleString('ja-JP')}個まで。使用済み ${used}個。「番号を作る」で、次の空いている番号とチェックデジット(最後の1けた)を付けます。販売をやめた商品の番号は、別の商品に使えません。</p>`; }
+  return `<details class="jan-help" style="margin-top:6px"><summary class="k">JANコードをお持ちでない場合</summary><div class="k" style="line-height:1.8;margin-top:6px">
+    JANコードは、お店で自由に作ることはできません。GS1 Japan(一般財団法人 流通システム開発センター)に申し込み、お店ごとの「事業者コード」の貸与を受ける必要があります。道の駅・スーパー・ネット販売などに卸すときに求められることが多い番号です。<br>
+    料金・手続きは公式のページでご確認ください: <a href="https://www.gs1jp.org/code/jan/jan_apply.html" target="_blank" rel="noopener">GS1 Japan 新規登録の申請</a><br>
+    事業者コードが届いたら、「設定」→「店舗の運用設定」の「JANの事業者コード」に入力すると、ここで番号を作れるようになります。JANコードがなくても、食品表示ラベルは作成できます。</div></details>`;
+}
 function janCheck(d) {
   d = String(d || '').replace(/[\s-]/g, '');
   if (!d) return { ok: true, empty: true };
@@ -2051,7 +2187,7 @@ function lblPrintCard(p, L) {
         <span class="k">保存方法</span><div><select id="lb-stsel" style="width:100%">${STORAGES.map(x => `<option${x === L.storage ? ' selected' : ''}>${esc(x)}</option>`).join('')}<option value=""${STORAGES.includes(L.storage) ? '' : ' selected'}>自分で書く</option></select>
           <input id="lb-st" value="${esc(L.storage)}" style="margin-top:8px${STORAGES.includes(L.storage) ? ';display:none' : ''}" placeholder="保存方法を書く"></div>
         <span class="k">包装</span><div><div id="lb-packs">${(L.packs.length ? L.packs : [{ name: '', content: L.content, jan: L.jan }]).map(packRow).join('')}</div>
-          <button class="btn ghost" type="button" id="lb-addpack">包装を追加</button><p class="k" style="margin:4px 0 0">袋・箱など包装ごとに、内容量とJANコード(卸売の商品のみ)を入力します</p></div>
+          <button class="btn ghost" type="button" id="lb-addpack">包装を追加</button><p class="k" style="margin:4px 0 0">袋・箱など包装ごとに、内容量とJANコード(卸売の商品のみ)を入力します</p>${janGuide()}</div>
         <span class="k">栄養成分</span><div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lb-nut"${L.nut ? ' checked' : ''}>ラベルに載せる</label>
           <details${L.nutMan ? ' open' : ''}><summary class="k">前の表示や分析の値を使う(入れなければ計算した値)</summary><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><select id="lb-nbase"><option${!L.nutMan || L.nutMan.base === '100g' ? ' selected' : ''}>100g</option><option${L.nutMan && L.nutMan.base === '1個' ? ' selected' : ''}>1個</option></select><span class="k">当たり</span>
           ${['熱量kcal', 'たんぱく質g', '脂質g', '炭水化物g', '食塩相当量g'].map((l, i) => `<label class="k" style="display:flex;flex-direction:column">${l}<input class="lb-nv" inputmode="decimal" style="width:5.5em" value="${L.nutMan ? L.nutMan.v[i] : ''}"></label>`).join('')}</div></details></div>
@@ -2099,8 +2235,14 @@ function bindLblPrint(p, L) {
   if ($('lb-stsel')) $('lb-stsel').onchange = () => { const v = $('lb-stsel').value; $('lb-st').style.display = v ? 'none' : ''; if (v) $('lb-st').value = v; else $('lb-st').focus(); };
   const box = $('lb-packs');
   const bindDel = () => box.querySelectorAll('.pk-del').forEach(b => b.onclick = () => { if (box.children.length > 1) b.closest('.pkrow').remove(); else b.closest('.pkrow').querySelectorAll('input').forEach(x => x.value = ''); });
-  bindDel();
-  $('lb-addpack').onclick = () => { if (box.children.length >= 8) return; box.insertAdjacentHTML('beforeend', packRow({}, box.children.length)); bindDel(); };
+  const bindGen = () => box.querySelectorAll('.pk-gen').forEach(b => b.onclick = () => {
+    const inp = b.closest('.pkrow').querySelector('.pk-jan'); if (inp.value.trim()) { $('lb-msg').textContent = 'すでに番号が入っています。作り直す場合は、番号を消してから押してください'; return; }
+    const pre = (D.shopInfo || {}).janPrefix, taken = [...box.querySelectorAll('.pk-jan')].map(x => x.value.trim()).filter(Boolean), c = janNext(pre, taken);
+    if (!c) { $('lb-msg').textContent = 'この事業者コードで作れる番号を使い切りました。GS1 Japanで事業者コードの追加をご確認ください'; return; }
+    inp.value = c; $('lb-msg').textContent = `JANコード ${c} を入れました(最後の ${c[12]} がチェックデジット)。「保存」で確定します`;
+  });
+  bindDel(); bindGen();
+  $('lb-addpack').onclick = () => { if (box.children.length >= 8) return; box.insertAdjacentHTML('beforeend', packRow({}, box.children.length)); bindDel(); bindGen(); };
   $('lb-save').onclick = () => {
     const packs = [];
     for (const r of box.querySelectorAll('.pkrow')) {
@@ -3430,6 +3572,7 @@ function renderSet() {
     ${isPhone ? '' : '<p class="k" style="margin:10px 0 0">パソコンの場合は、ChromeまたはEdgeのアドレスバー右端の「インストール」から追加できます。<button class="lnk" type="button" data-a2="pc">手順を見る</button></p>'}</div>`;
   $('set-box').innerHTML = '<h1 class="sub">この端末</h1>' + homeIcon + (PK_OK ? '<div class="card" id="pk-set"><b>顔認証・指紋認証のログイン</b><p class="k" style="margin:6px 0 0">読み込んでいます…</p></div>' : '') + (CF ? `<h1 class="sub">使い方ガイド</h1><div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="btn ghost sm" href="/guide/start" target="_blank">初期設定(店主・管理者向け)</a><a class="btn ghost sm" href="/guide/daily" target="_blank">日々の操作(すべての利用者向け)</a><a class="btn ghost sm" href="/guide/faq" target="_blank">よくあるご質問(動画付き)</a><button class="btn ghost sm" type="button" id="hint-again">使い方のヒントを再表示</button></div>` : '') + grp('店舗の運用設定', 'stock', `
     ${SH('stock') ? '' : `<div class="set-row"><span>棚卸<br><span class="k">店舗全体で共通</span></span>${seg('cycle', [['毎月', '毎月'], ['年1回', '年1回']], cyc)}</div>`}
+    <div class="set-row"><span>JANの事業者コード<br><span class="k">GS1 Japanから貸与された番号(45か49で始まる9けた・10けたなど)。入力すると、食品表示の画面でJANコードを作れます</span></span><span style="display:flex;gap:6px"><input id="set-janpre" inputmode="numeric" maxlength="10" value="${esc((D.shopInfo || {}).janPrefix || '')}" placeholder="例 490000000" style="width:9em"><button class="btn ghost sm" type="button" id="set-janpre-save">保存</button></span></div>
     <div class="set-row"><span>販売方法<br><span class="k">包装販売は食品表示ラベル、対面販売はアレルゲン一覧表が中心です</span></span>${seg('sell', [['pack', '包装販売'], ['face', '対面販売'], ['both', '両方']], (D.shopInfo || {}).sell || 'pack')}</div>
     ${noMoney() || !PL('target') ? '' : `<div class="set-row"><span>目標原価率<br><span class="k">税抜で計算します。売価の目安はこの値から算出します</span></span><span style="display:flex;gap:8px;align-items:center"><input id="tg-v" inputmode="decimal" style="width:4.5em" value="${(D.shopInfo || {}).targetRate || 30}"><span class="k">%</span><button class="btn ghost sm" type="button" id="tg-save">決定</button></span></div>`}
     ${D.plan ? `<div class="set-row" style="display:block"><span>プランと使える量<br><span class="k">${esc(D.plan.planName)}プランです。プランの変更は運営にご相談ください</span></span>${planUse()}</div>` : ''}
@@ -3482,6 +3625,7 @@ function renderSet() {
     a2hsHelp();
   };
   document.querySelectorAll('[data-a2]').forEach(b => b.onclick = () => a2hsHelp(b.dataset.a2));
+  if ($('set-janpre-save')) $('set-janpre-save').onclick = () => setValueX({ field: 'janpre', value: $('set-janpre').value.trim() });
   $('set-ct').onclick = () => show('ct');
   document.querySelectorAll('[data-optgo]').forEach(b => b.onclick = () => { const o = OPT_LIST.find(x => x.id === b.dataset.optgo); if (o) o.go[1](); });
   document.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => optConfirm(b.dataset.opt, b.dataset.on === '1'));
