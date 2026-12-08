@@ -3292,7 +3292,7 @@ async function sharedSetBox() {
   const box = $('shared-set'); if (!box) return;
   const r = await api({ kind: 'app_shared' }).catch(() => null); if (!r || !r.ok) { box.innerHTML = ''; return; }
   const dv = r.dev, d8 = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  box.innerHTML = `<p class="k" style="margin:4px 0 8px">厨房などでみんなで使うタブレットを、お店に1台だけ登録できます。ログインは不要で、衛生記録・作り方・撮影を利用できます。記録は、タブレットで選んだお名前で残ります。お金・原価の画面は、権限のある方が本人の暗証番号を入れたときだけ、2分間(最長15分)表示します。共用タブレットからは、設定・メンバーの変更はできません。</p>
+  box.innerHTML = `<p class="k" style="margin:4px 0 8px">厨房などでみんなで使うタブレットを、お店に1台だけ登録できます。ログインは不要で、衛生記録と作り方を利用できます。記録は、タブレットで選んだお名前で残ります。${D.plan && D.plan.plan === 'start' ? 'スタートプランでは、写真はご自身のスマートフォンから撮影してください。お金・原価の画面は表示しません。' : '撮影も利用できます。お金・原価の画面は、権限のある方が本人の暗証番号を入れたときだけ、2分間(最長15分)表示します。'}共用タブレットからは、設定・メンバーの変更はできません。</p>
     ${dv ? `<p style="margin:0 0 8px"><b>登録中: ${esc(dv.name || 'タブレット')}</b> <span class="k">${d8(dv.at)} 登録</span></p>${r.elev ? `<p class="k" style="margin:0 0 8px">最後にお金の画面を開いた方: ${esc(r.elev.name)}(${d8(r.elev.at)})</p>` : ''}` : '<p class="k" style="margin:0 0 8px">登録中のタブレットはありません。</p>'}
     <div class="ask" style="margin:0"><button class="btn${dv ? ' ghost' : ''}" type="button" id="sh-code">${dv ? '別のタブレットに入れ替える' : '共用タブレットを登録する'}</button>${dv ? '<button class="btn ghost" type="button" id="sh-revoke">登録を外す</button>' : ''}</div><div id="sh-code-out"></div>`;
   $('sh-code').onclick = async () => {
