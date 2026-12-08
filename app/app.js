@@ -54,10 +54,19 @@ const EDT = { acc: 0, since: Date.now() };
 function editTimeReset() { EDT.acc = 0; EDT.since = document.hidden ? 0 : Date.now(); }
 function editTimeTake() { const now = Date.now(), sec = Math.min(300, Math.round((EDT.acc + (EDT.since ? now - EDT.since : 0)) / 1000)); editTimeReset(); return sec; }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (EDT.since) EDT.acc += Date.now() - EDT.since; EDT.since = 0; } else EDT.since = Date.now(); });
+// 12/8 共用タブレット: 記録する人(名前を押して選ぶ)と、お金の画面を開いている間の鍵。どちらも端末に残さない(画面を閉じると消える)
+let SH_ACTOR = '', SH_ACT_AT = 0, SH_ELEV = null;
+const SH_ACT_IDLE = 3 * 60e3, SH_WRITE = /^(app_set|app_chat|liff_upload|app_sort_act)$/;
+const isSharedDev = () => !!(D && D.me && D.me.shared);
 async function api(body) {
   if (body && body.kind === 'app_set' && body.sortSec == null && !$('sort-ov')) body = Object.assign({}, body, { sortSec: editTimeTake() });
+  if (isSharedDev() && body && SH_WRITE.test(body.kind || '')) {
+    if (!SH_ACTOR || Date.now() - SH_ACT_AT > SH_ACT_IDLE) { const a = await pickActor(); if (!a) return { ok: false, error: '記録する方のお名前を選択してください' }; }
+    SH_ACT_AT = Date.now(); body = Object.assign({}, body, { actor: SH_ACTOR });
+  }
   if (CF) {
     const h = { 'Content-Type': 'application/json', 'X-Shikomi': '1' }; if (idToken) h['X-Line-Token'] = idToken;
+    if (SH_ELEV) h['X-Shared-Elev'] = SH_ELEV.tok;
     const r = await fetch('/api/app', { method: 'POST', credentials: 'same-origin', headers: h, body: JSON.stringify(Object.assign({ name: profileName }, body)) });
     return r.json();
   }
@@ -295,6 +304,10 @@ function todoItems(q) {
   const t = [], me = profileName || '';
   // 印をつけた仕事に入っていないのに使っているもの → メニューの前に出すか聞く(1回押したら、今後表示しない)
   if (D.me && D.me.owner && Array.isArray(D.jobs)) jobSignals().filter(j => !D.jobs.includes(j)).forEach(j => { let seen = ''; try { seen = localStorage.getItem('shikomi:jobsug:' + j) || ''; } catch (e) {} if (seen) return; const l = { ws: ['卸', '卸の納品が入っています'], stock: ['在庫', '在庫の数が入っています'], cal: ['予定', '予定が入っています'] }[j]; t.push({ c: 'more', ic: 'more', b: `「${l[0]}」をメニューの上位に表示しますか`, k: l[1] + '。設定の「利用する業務」で選べます', d: '', star: 1, go: () => { try { localStorage.setItem('shikomi:jobsug:' + j, '1'); } catch (e) {} show('set'); setTimeout(() => { const el = $('jobs'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200); } }); });
+  // 12/8 月に1回(3日から): 先月の売上の取り込み・税理士さんに渡すまとめ。済んだら消える
+  const cn = D.connNudge; if (cn && new Date().getDate() >= 3 && D.me && (D.me.owner || D.me.money)) { const ml = +cn.month.slice(5) + '月';
+    if (cn.sales) t.push({ c: 'sales', ic: 'sales', b: `${ml}の売上を取り込みましょう`, k: `${TOOL_NAME[(D.tools || {}).reg] || 'レジ'}の書き出し手順と取り込み口を開きます`, d: '月に1回', star: 2, go: () => openSalesGuide() });
+    if (cn.acct) t.push({ c: 'book', ic: 'book', b: `税理士さんに渡す${ml}分のまとめができています`, k: (D.tools || {}).acct === 'tax' || (D.tools || {}).acct === 'other' ? '印刷・PDF・CSVで渡せます' : `${TOOL_NAME[(D.tools || {}).acct]}の形で書き出します`, d: '月に1回', star: 2, go: () => openAcctGuide() }); }
   (D.memos || []).filter(m => !m.seen.includes(me)).slice(0, 3).forEach(m => t.push({ c: 'post', ic: 'memo', b: `共有: ${m.text}`, k: `${m.by}から`, d: '', star: 3, go: () => $('memos').scrollIntoView({ behavior: 'smooth', block: 'start' }) }));
   if (!noMoney()) unpaid().forEach(p => { const dd = p.due ? dayDiff(p.due) : null; if (dd == null || dd <= 7) t.push({ c: 'book', ic: 'book', b: `${p.supplier}への支払い ${yen(p.total)}`, k: `${+p.month.slice(5) || p.month}月分`, d: dd == null ? '期限なし' : dd < 0 ? `${-dd}日超過` : dd === 0 ? '本日まで' : dd === 1 ? '明日まで' : md(p.due) + 'まで', due: dd != null && dd <= 1, star: dd != null && dd <= 1 ? 3 : 2, go: () => show('book') }); });
   const regs = noMoney() ? [] : (D.priceChanges || []).filter(x => !x.done); if (regs.length) t.push({ c: 'sales', ic: 'sales', b: `レジの売価の変更 ${regs.length}品`, k: regs.slice(0, 3).map(x => `${x.name} ${x.old ? x.old + '→' : ''}${x.now}円`).join('・') + (regs.length > 3 ? ' ほか' : ''), d: regs.some(x => x.at && Date.now() - x.at > DAY) ? '昨日から' : '今日', star: 3, go: () => { $('reg-box').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
@@ -340,8 +353,9 @@ function renderStart() {
   const done = steps.filter(x => x[1]).length, box = $('start');
   if (done === steps.length || store.get('startHide') || !(D.me && D.me.owner)) { box.hidden = true; return; }
   box.hidden = false;
-  box.innerHTML = `<div class="sh"><b>初期設定</b><span class="k">${done}/${steps.length} 済</span></div><div class="pg"><i style="width:${done / steps.length * 100}%"></i></div><ol>${steps.map((x, i) => `<li class="${x[1] ? 'ok' : ''}" data-i="${i}"><span class="n">${x[1] ? '✓' : i + 1}</span><span>${esc(x[0])}</span>${x[1] ? '' : `<span class="go">${esc(x[3])} ›</span>`}</li>`).join('')}</ol><p class="k" style="margin:8px 0 0">5つすべて完了すると、この欄は表示されなくなります。<a href="#" id="start-hide" style="color:var(--accent)">今は隠す</a></p>`;
+  box.innerHTML = `<div class="sh"><b>初期設定</b><span class="k">${done}/${steps.length} 済</span></div><div class="pg"><i style="width:${done / steps.length * 100}%"></i></div><ol>${steps.map((x, i) => `<li class="${x[1] ? 'ok' : ''}" data-i="${i}"><span class="n">${x[1] ? '✓' : i + 1}</span><span>${esc(x[0])}</span>${x[1] ? '' : `<span class="go">${esc(x[3])} ›</span>`}</li>`).join('')}</ol>${(D.tools || {}).reg && (D.tools || {}).acct ? '' : `<details style="margin:10px 0 0"><summary class="k" style="cursor:pointer">お使いのレジ・会計ソフトを選ぶ(任意・後から設定でも選べます)</summary>${toolsBox('start-tools')}</details>`}<p class="k" style="margin:8px 0 0">5つすべて完了すると、この欄は表示されなくなります。<a href="#" id="start-hide" style="color:var(--accent)">今は隠す</a></p>`;
   box.querySelectorAll('li').forEach(li => li.onclick = () => { const x = steps[li.dataset.i]; if (!x[1]) x[2](); });
+  bindTools('start-tools');
   $('start-hide').onclick = e => { e.preventDefault(); store.set('startHide', 1); box.hidden = true; };
 }
 // 初期登録: 初日の30分で10品を原価つきでそろえる。レシピ・請求書の写真をまとめて選ぶ、文字で貼り付ける、よく使う材料を入れる
@@ -3203,6 +3217,212 @@ function taxHtml(r) {
     <h3>仕入れの明細</h3>${r.buys.length ? `<table class="ptab"><tr><th>日付</th><th>仕入先</th><th>品名</th><th class="n">金額</th><th>科目(案)</th><th>税率</th></tr>${r.buys.map(b => `<tr><td>${esc(b[0])}</td><td>${esc(b[1])}</td><td>${esc(b[2])}${b[3] ? ' ' + esc(b[3]) : ''}</td><td class="n">${yen0(b[6])}</td><td>${esc(b[7])}</td><td>${esc(b[8])}</td></tr>`).join('')}<tr><td colspan="3"><b>合計</b></td><td class="n"><b>${yen0(bt)}</b></td><td colspan="2"></td></tr></table>` : '<p>この月の仕入れの記録はありません。</p>'}
     <p class="k">科目はピタット原価の案です。請求書の原本と合わせてご確認ください。</p>`;
 }
+
+// ================= 12/8 共用タブレット(お店に1台) =================
+// 記録する人: 名前の一覧から押すだけ。3分操作がなければ、次の記録のときにもう一度聞く
+function pickActor() {
+  return new Promise(done => {
+    const names = (D.me && D.me.names) || [];
+    openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">記録する方のお名前</h2><p class="k">押したお名前で記録します。3分操作がないと、次の記録のときにもう一度お聞きします。</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px">${names.map(n => `<button class="btn ghost" type="button" data-actor="${esc(n)}" style="min-height:56px;font-size:17px">${esc(n)}</button>`).join('') || '<p class="k">お名前が登録されていません。店主のスマートフォンの［設定］＞［メンバー］から登録してください。</p>'}</div>`);
+    const ov = $('mini-ov'); let fin = false; const end = v => { if (fin) return; fin = true; done(v); };
+    ov.querySelectorAll('[data-actor]').forEach(b => b.onclick = () => { SH_ACTOR = b.dataset.actor; SH_ACT_AT = Date.now(); closeSheet(); renderShared(); end(SH_ACTOR); });
+    const x = $('mini-x'); if (x) x.onclick = () => { closeSheet(); end(''); };
+    ov.onclick = e => { if (e.target === ov) { closeSheet(); end(''); } };
+  });
+}
+// 上の帯: 共用タブレットであること・記録する人・お金の画面
+function renderShared() {
+  let bar = $('shared-bar');
+  if (!isSharedDev()) { if (bar) bar.remove(); document.body.classList.remove('shared-dev'); return; }
+  document.body.classList.add('shared-dev');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'shared-bar'; const top = document.querySelector('.top'); (top ? top.after(bar) : document.body.prepend(bar)); }
+  const act = SH_ACTOR && Date.now() - SH_ACT_AT <= SH_ACT_IDLE ? SH_ACTOR : '';
+  const can = (D.me.elevable || []).length;
+  bar.innerHTML = `<div class="sh-in"><b>共用タブレット</b><span>記録する方: <button type="button" class="btn ghost sm" id="sh-actor">${act ? esc(act) : 'お名前を選ぶ'}</button></span>
+    ${SH_ELEV ? `<span class="sh-elev">${esc(SH_ELEV.name)}さんとしてお金・原価を表示中 <b id="sh-left"></b></span><button type="button" class="btn sm" id="sh-close">お金の画面を閉じる</button>` : can ? `<button type="button" class="btn ghost sm" id="sh-open">お金・原価の画面を開く</button>` : ''}</div>`;
+  $('sh-actor').onclick = () => pickActor();
+  if ($('sh-open')) $('sh-open').onclick = () => openElev();
+  if ($('sh-close')) $('sh-close').onclick = () => closeElev('閉じました');
+}
+// お金・原価の画面を開く: 本人のお名前を選び、本人の4桁の暗証番号(数字の並びは毎回入れかえる)
+function openElev() {
+  const names = (D.me && D.me.elevable) || [];
+  openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">お金・原価の画面を開く</h2><p class="k">お金・原価の閲覧権限がある方のみ開けます。ご自身のスマートフォンの「金額表示のロック」で設定した、4桁の暗証番号を入力してください。2分操作がないと自動で閉じます(最長15分)。周りの方に見られないようにご注意ください。</p>
+    <div class="seg" id="el-who" style="flex-wrap:wrap;justify-content:flex-start;margin:10px 0">${names.map((n, i) => `<button type="button" data-v="${esc(n)}" aria-pressed="${i === 0 && names.length === 1}">${esc(n)}</button>`).join('')}</div>
+    <div id="el-dots" style="font-size:32px;letter-spacing:.4em;text-align:center;margin:8px 0">○○○○</div>
+    <div id="el-pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:320px;margin:0 auto"></div>
+    <p class="k" id="el-msg" style="text-align:center;min-height:1.5em;margin:8px 0 0"></p>`);
+  let who = names.length === 1 ? names[0] : '', pin = '';
+  const dots = () => { $('el-dots').textContent = '●'.repeat(pin.length) + '○'.repeat(4 - pin.length); };
+  const digits = [...'0123456789'].map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);   // 押した跡や手元から番号を推し量られないよう、毎回並びを変える
+  $('el-pad').innerHTML = digits.slice(0, 9).map(v => `<button type="button" class="btn ghost" data-d="${v}" style="min-height:58px;font-size:22px">${v}</button>`).join('') + `<button type="button" class="btn ghost" data-d="c" style="min-height:58px">消す</button><button type="button" class="btn ghost" data-d="${digits[9]}" style="min-height:58px;font-size:22px">${digits[9]}</button><span></span>`;
+  $('mini-ov').querySelectorAll('#el-who [data-v]').forEach(b => b.onclick = () => { who = b.dataset.v; $('mini-ov').querySelectorAll('#el-who [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  $('el-pad').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
+    if (b.dataset.d === 'c') { pin = ''; dots(); return; }
+    if (pin.length >= 4) return; pin += b.dataset.d; dots();
+    if (pin.length < 4) return;
+    if (!who) { $('el-msg').textContent = 'お名前を選択してください'; pin = ''; dots(); return; }
+    const r = await api({ kind: 'app_shared_elev', who, pin }); pin = ''; dots();
+    if (!r.ok) { $('el-msg').textContent = r.error || '開けませんでした'; return; }
+    SH_ELEV = { tok: r.tok, name: r.name, idle: r.idle, max: r.max, at: Date.now(), last: Date.now() };
+    closeSheet(); await load(); elevTick(); toast(`${r.name}さんとして、お金・原価を表示しています`, 'ok');
+  });
+}
+let elevTimer = null;
+function elevTick() {
+  clearInterval(elevTimer);
+  elevTimer = setInterval(() => {
+    if (!SH_ELEV) { clearInterval(elevTimer); return; }
+    const now = Date.now(), left = Math.min(SH_ELEV.idle - (now - SH_ELEV.last), SH_ELEV.max - (now - SH_ELEV.at));
+    if (left <= 0) { closeElev('操作がなかったため、お金の画面を閉じました'); return; }
+    const e = $('sh-left'); if (e) e.textContent = `あと${Math.floor(left / 60000)}:${String(Math.floor(left % 60000 / 1000)).padStart(2, '0')}`;
+  }, 1000);
+}
+async function closeElev(msg) {
+  if (!SH_ELEV) return; const tok = SH_ELEV.tok; SH_ELEV = null; clearInterval(elevTimer);
+  api({ kind: 'app_shared_end', tok }).catch(() => {});
+  await load(); if (cur && !['today', 'howto', 'hyg'].includes(cur)) show('today'); if (msg) toast(msg, 'ok');
+}
+// 操作があれば、お金の画面の残り時間をのばす(サーバー側も同じく2分で閉じる)。画面を隠したら(ほかのアプリ・スリープ)すぐ閉じる
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (SH_ELEV) SH_ELEV.last = Date.now(); if (SH_ACTOR) SH_ACT_AT = Math.max(SH_ACT_AT, Date.now() - 1); }, true));
+document.addEventListener('visibilitychange', () => { if (document.hidden && SH_ELEV) closeElev(''); });
+// 店主のスマートフォン: 設定の「共用タブレット」
+async function sharedSetBox() {
+  const box = $('shared-set'); if (!box) return;
+  const r = await api({ kind: 'app_shared' }).catch(() => null); if (!r || !r.ok) { box.innerHTML = ''; return; }
+  const dv = r.dev, d8 = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  box.innerHTML = `<p class="k" style="margin:4px 0 8px">厨房などでみんなで使うタブレットを、お店に1台だけ登録できます。ログインは不要で、衛生記録・作り方・撮影を利用できます。記録は、タブレットで選んだお名前で残ります。お金・原価の画面は、権限のある方が本人の暗証番号を入れたときだけ、2分間(最長15分)表示します。共用タブレットからは、設定・メンバーの変更はできません。</p>
+    ${dv ? `<p style="margin:0 0 8px"><b>登録中: ${esc(dv.name || 'タブレット')}</b> <span class="k">${d8(dv.at)} 登録</span></p>${r.elev ? `<p class="k" style="margin:0 0 8px">最後にお金の画面を開いた方: ${esc(r.elev.name)}(${d8(r.elev.at)})</p>` : ''}` : '<p class="k" style="margin:0 0 8px">登録中のタブレットはありません。</p>'}
+    <div class="ask" style="margin:0"><button class="btn${dv ? ' ghost' : ''}" type="button" id="sh-code">${dv ? '別のタブレットに入れ替える' : '共用タブレットを登録する'}</button>${dv ? '<button class="btn ghost" type="button" id="sh-revoke">登録を外す</button>' : ''}</div><div id="sh-code-out"></div>`;
+  $('sh-code').onclick = async () => {
+    const x = await api({ kind: 'app_shared', act: 'code' }); if (!x.ok) { toast(x.error || '発行できませんでした', 'ng'); return; }
+    $('sh-code-out').innerHTML = `<div class="card" style="margin-top:10px"><p style="margin:0">タブレットのブラウザで <b>${esc(x.url.replace(/^https?:\/\//, ''))}</b> を開き、次の番号を入力してください(10分間有効)。</p><p style="font-size:34px;letter-spacing:.3em;margin:8px 0;font-weight:700">${esc(x.code)}</p><p class="k" style="margin:0">${dv ? '登録すると、今のタブレットはその場で使えなくなります。' : ''}この番号は、ほかの方に伝えないでください。</p></div>`;
+  };
+  if ($('sh-revoke')) twice($('sh-revoke'), 'もう一度押すと登録を外します', async () => { const x = await api({ kind: 'app_shared', act: 'revoke' }); if (x.ok) { toast('共用タブレットの登録を外しました', 'ok'); sharedSetBox(); } });
+}
+// ================= 12/8 他のソフトとの連携を面倒にしない =================
+// 使っている道具を聞き、その道具の案内だけを出す。手順の文章は各社の公開ヘルプのメニュー名に沿う(画面の名前は各社の更新で変わることがある)
+const TOOL_ROWS = [
+  ['reg', 'レジ', [['airregi', 'Airレジ'], ['smaregi', 'スマレジ'], ['other', 'そのほか'], ['none', '使っていない']]],
+  ['acct', '会計', [['freee', 'freee'], ['mf', 'マネーフォワード'], ['yayoi', '弥生'], ['tax', '税理士に任せている'], ['other', 'そのほか']]],
+  ['inv', '業者の請求書', [['paper', '紙で届く'], ['mail', 'メールで届く'], ['both', '両方']]]];
+const TOOL_NAME = { airregi: 'Airレジ', smaregi: 'スマレジ', freee: 'freee会計', mf: 'マネーフォワード クラウド会計', yayoi: '弥生会計' };
+const prevYm = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+function toolsBox(id) {
+  const t = D.tools || {};
+  return `<div id="${id}" class="tools-box">${TOOL_ROWS.map(([k, l, os]) => `<div style="margin:8px 0 0"><span class="k" style="display:block;margin:0 0 4px">${l}</span><div class="seg" style="flex-wrap:wrap;justify-content:flex-start">${os.map(([v, n]) => `<button type="button" data-tk="${k}" data-tv="${v}" aria-pressed="${t[k] === v}">${n}</button>`).join('')}</div></div>`).join('')}
+    ${t.inv === 'mail' || t.inv === 'both' ? '<p class="k" style="margin:8px 0 0">メールで届く請求書は、PDFを「撮影」の画面からそのまま取り込めます。メールを転送するだけで取り込む仕組みは準備中です。</p>' : ''}</div>`;
+}
+function bindTools(id) {
+  const box = $(id); if (!box) return;
+  box.querySelectorAll('[data-tk]').forEach(b => b.onclick = async () => { const t = D.tools || {}, v = t[b.dataset.tk] === b.dataset.tv ? '' : b.dataset.tv; const r = await api({ kind: 'app_set', field: 'tools', value: { [b.dataset.tk]: v } }); if (!r.ok) { toast(r.error || '保存できませんでした', 'ng'); return; } D = r.data; renderAll(); toast('保存しました', 'ok'); });
+}
+// 案内を開いた/途中でやめた(回数だけを運営へ)
+let CONN_TRACK = null, CONN_DONE = false;
+function connOpen(tool) { CONN_TRACK = tool; CONN_DONE = false; api({ kind: 'app_set', field: 'connev', value: { tool, ev: 'open' } }).catch(() => {}); }
+function connClosed() { if (CONN_TRACK && !CONN_DONE) api({ kind: 'app_set', field: 'connev', value: { tool: CONN_TRACK, ev: 'quit' } }).catch(() => {}); CONN_TRACK = null; }
+const REG_STEPS = {
+  airregi: ['パソコンのブラウザで、Airレジの管理画面にログインします', '売上の「会計明細」を開き、期間を先月(1日〜末日)にします', 'CSVファイルとしてダウンロードします', '下の「ファイルを選択」で、保存したCSVファイルを選びます'],
+  smaregi: ['パソコンのブラウザで、スマレジの管理画面にログインします', '「取引」の「取引履歴」を開き、期間を先月(1日〜末日)にします', 'CSVファイルとして書き出します', '下の「ファイルを選択」で、保存したCSVファイルを選びます'],
+  other: ['お使いのレジ・POSの管理画面で、先月の売上(日別または品目別)を書き出します', 'CSV・PDF・画面の写真のどれでも取り込めます。形が分からない場合もAIが読み取ります', '下の「ファイルを選択」で、書き出したファイルを選びます']
+};
+const REG_HELP = { airregi: ['Airレジ 公式ガイド(PDF)', 'https://cdn.airregi.jp/pdf/airregi/guide.pdf'], smaregi: ['スマレジ ヘルプセンター', 'https://help.smaregi.jp/'] };
+function openSalesGuide() {
+  const t = D.tools || {}, reg = t.reg, pm = prevYm(), ml = +pm.slice(5) + '月';
+  if (!PL('sales')) { chat('売上の取り込みは、スタンダードプラン以上でご利用いただけます。'); return; }
+  if (!reg) { openSheet(`<h2 style="margin:0 70px 8px 0;font-size:19px">先月の売上を入れる</h2><p class="k">お使いのレジを選ぶと、そのレジに合わせた手順を表示します。次回からは選んだレジの手順だけを表示します。</p>${toolsBox('cg-tools')}`); bindToolsThen('cg-tools', openSalesGuide); return; }
+  if (reg === 'none') {
+    connOpen('other');
+    openSheet(`<h2 style="margin:0 70px 8px 0;font-size:19px">${ml}の売上を入れる</h2><p class="k">レジをお使いでない場合は、次のどちらかで取り込めます。</p>
+      <ol style="margin:8px 0 0;padding-left:20px;line-height:1.8"><li>日報・精算レシートを撮影する(1日分ずつ)</li><li>道の駅・直売所などから届く売上メールの本文を、まとめて貼り付ける</li></ol>
+      <div class="ask" style="margin-top:12px"><button class="btn" type="button" id="cg-cam">撮影する</button><button class="btn ghost" type="button" id="cg-paste">メールの本文を貼り付ける</button></div>`);
+    $('cg-cam').onclick = () => { CONN_DONE = true; closeSheet(); openCamera(); };
+    $('cg-paste').onclick = () => { CONN_DONE = true; closeSheet(); goSalesBulk(); setTimeout(() => $('sb-text') && $('sb-text').focus(), 300); };
+    markConnSheet(); return;
+  }
+  const steps = REG_STEPS[reg] || REG_STEPS.other, help = REG_HELP[reg];
+  connOpen(reg);
+  openSheet(`<h2 style="margin:0 70px 8px 0;font-size:19px">${ml}の売上を入れる(${esc(TOOL_NAME[reg] || 'レジ・POS')})</h2>
+    <ol style="margin:8px 0 0;padding-left:20px;line-height:1.8">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+    ${help ? `<p class="k" style="margin:8px 0 0">画面の名前は、${esc(TOOL_NAME[reg])}の更新で変わることがあります。見つからない場合は <a href="${help[1]}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(help[0])}</a> をご確認ください。</p>` : ''}
+    <div class="ask" style="margin-top:12px"><label class="btn" style="cursor:pointer">ファイルを選択<input type="file" id="cg-file" accept=".csv,.txt,.tsv,.pdf,image/*,text/csv,text/plain,application/pdf" hidden></label></div>
+    <p class="k" style="margin:8px 0 0">選んだ後に、取り込む前の内容(日数・合計)を表示します。確認してから「取り込む」を押してください。同じ日の売上は二重に入りません。</p>`);
+  $('cg-file').onchange = () => {
+    const f = $('cg-file'); if (!f.files.length) return; CONN_DONE = true; closeSheet(); goSalesBulk();
+    const sf = $('sb-file'); if (!sf) return; try { sf.files = f.files; } catch (e) {} sf.dispatchEvent(new Event('change'));
+    setTimeout(() => { if ($('sb-check')) $('sb-check').click(); }, 600);
+  };
+  markConnSheet();
+}
+function bindToolsThen(id, next) { const box = $(id); if (!box) return; box.querySelectorAll('[data-tk]').forEach(b => b.onclick = async () => { const r = await api({ kind: 'app_set', field: 'tools', value: { [b.dataset.tk]: b.dataset.tv } }); if (!r.ok) { toast(r.error || '保存できませんでした', 'ng'); return; } D = r.data; renderAll(); if (b.dataset.tk === 'reg' && next === openSalesGuide || b.dataset.tk === 'acct' && next === openAcctGuide) next(); else { box.outerHTML = toolsBox(id); bindToolsThen(id, next); } }); }
+// 案内の画面を閉じたとき、途中でやめたかを数える(openSheet の閉じる操作をそのまま使う)
+function markConnSheet() { const ov = $('mini-ov'); if (!ov) return; const x = $('mini-x'), close = () => { connClosed(); closeSheet(); }; if (x) x.onclick = close; ov.onclick = e => { if (e.target === ov) close(); }; document.removeEventListener('keydown', ov._esc); ov._esc = e => { if (e.key === 'Escape') close(); }; document.addEventListener('keydown', ov._esc); }
+function goSalesBulk() {
+  show('sales'); const sb = $('sales-bulk'); if (!sb) return;
+  if (sb.dataset.pg && pgPick.sales !== sb.dataset.pg) { pgPick.sales = sb.dataset.pg; pageGroups('sales'); }
+  sb.open = true; setTimeout(() => sb.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+}
+// 会計ソフト側での取り込み手順(各社の公開ヘルプのメニュー名)
+const ACCT_STEPS = {
+  freee: [['「取引」メニューの「取引の一覧・登録」を開きます', '画面右上の「その他の機能」から「取引データのインポート」を選びます', '保存したCSVファイルをアップロードし、確認画面で内容を確かめて「登録する」を押します'], ['freee ヘルプ: 取引のインポート', 'https://support.freee.co.jp/hc/ja/articles/202847320']],
+  mf: [['「会計帳簿」の「仕訳帳」を開き、「インポート」から「仕訳帳」を選びます', '「ファイルを選択」で保存したCSVファイルを選び、「インポート」を押します', '確認の画面で内容を確かめて保存します'], ['マネーフォワード 使い方ガイド: 仕訳帳のインポート', 'https://biz.moneyforward.com/support/account/guide/import-books/ib01.html']],
+  yayoi: [['弥生会計の［ファイル］メニューから［インポート］を選びます', '［インポートファイル名］の［参照］で、保存したファイルを選びます', '［OK］を押して取り込みます'], ['弥生 サポート情報: データのインポート', 'https://support.yayoi-kk.co.jp/subcontents.html?page_id=18437']]
+};
+function acctGuide(fmt) {
+  const g = ACCT_STEPS[fmt]; if (!g) return '';
+  return `<div style="margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><b style="font-size:14px">${esc(TOOL_NAME[fmt])}での取り込み手順</b><ol style="margin:6px 0 0;padding-left:20px;line-height:1.8;font-size:14px">${g[0].map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="k" style="margin:6px 0 0">画面の名前は更新で変わることがあります。詳しくは <a href="${g[1][1]}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(g[1][0])}</a> をご確認ください。</p></div>`;
+}
+function openAcctGuide() {
+  const t = D.tools || {}, acct = t.acct, pm = prevYm();
+  if (!acct) { openSheet(`<h2 style="margin:0 70px 8px 0;font-size:19px">税理士さん・会計ソフトに渡す</h2><p class="k">お使いの会計ソフトを選ぶと、その形で書き出します。次回からは選んだ形だけを表示します。</p>${toolsBox('cg-tools')}`); bindToolsThen('cg-tools', openAcctGuide); return; }
+  if (ACCT_STEPS[acct]) { connOpen(acct); openAcctExport(pm).then(() => markConnSheet()); return; }
+  // 税理士に任せている・そのほか: 月のまとめ(印刷・PDF・CSV)を開く
+  connOpen('tax'); CONN_DONE = true;
+  pgPick.book = '仕分け・税理士'; try { store.set('pg:book', pgPick.book); } catch (e) {} show('book');
+  const j = $('journal'); if (j) { if ((D.journal || {})[pm]) j.dataset.m = pm; renderJournal(); setTimeout(() => { const c = $('tx-print'); (c ? c.closest('.card') : j).scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150); }
+  toast(`${+pm.slice(5)}月分のまとめです。「印刷・PDFにする」か「CSVで保存」で税理士さんにお渡しください`, 'ok');
+}
+// 帳簿・商品分析の上に置くボタン
+function renderConnBtns() {
+  const t = D.tools || {}, own = D.me && (D.me.owner || D.me.money), ml = +prevYm().slice(5) + '月';
+  const btnS = PL('sales') ? `<button class="btn" type="button" data-cg="sales">${ml}の売上を入れる</button>` : '';
+  const btnA = `<button class="btn ghost" type="button" data-cg="acct">税理士さん・会計ソフトに渡す</button>`;
+  const sub = [t.reg && t.reg !== 'none' ? 'レジ: ' + (TOOL_NAME[t.reg] || 'そのほか') : t.reg === 'none' ? 'レジ: 使っていない' : '', t.acct ? '会計: ' + (TOOL_NAME[t.acct] || (t.acct === 'tax' ? '税理士に任せている' : 'そのほか')) : ''].filter(Boolean).join('・');
+  const card = (btns) => own && btns ? `<div class="card" style="margin:0 0 12px"><div class="ask" style="margin:0">${btns}</div><p class="k" style="margin:6px 0 0">${sub ? esc(sub) + '(設定の「お店」で変更できます)' : 'お使いのレジ・会計ソフトに合わせて、手順を表示します'}</p></div>` : '';
+  if ($('conn-book')) $('conn-book').innerHTML = card(btnS + btnA);
+  if ($('conn-sales')) $('conn-sales').innerHTML = card(btnS);
+  document.querySelectorAll('[data-cg]').forEach(b => b.onclick = () => b.dataset.cg === 'sales' ? openSalesGuide() : openAcctGuide());
+}
+// 会計ソフト用に書き出す(帳簿の「仕分け・税理士」と、12/8「税理士さん・会計ソフトに渡す」ボタンから)
+async function openAcctExport(sel) {
+  const tl = D.tools || {}, fmt0 = ['freee', 'mf', 'yayoi'].includes(tl.acct) ? tl.acct : 'freee';
+  let rate = '8'; try { rate = localStorage.getItem('shikomi:salesRate') || '8'; } catch (e) {}
+  const x0 = await api({ kind: 'app_export', month: sel }).catch(() => ({})), lk = (x0 && x0.acctLink) || {}, done0 = x0 && x0.exported;
+  openSheet(`<h2 style="margin:0 70px 8px 0;font-size:19px">会計ソフト用に書き出す(${esc(sel.replace('-', '年'))}月分)</h2>
+    <p class="k">ご利用の会計ソフトの取り込み形式で保存します。会計ソフトの「インポート」から読み込んでください。</p>
+    <label class="k" for="ax-fmt">会計ソフト</label><select id="ax-fmt" class="mq-sel" style="max-width:none;width:100%">${[['freee', 'freee会計(取引のインポート)'], ['mf', 'マネーフォワード クラウド会計(仕訳帳のインポート)'], ['yayoi', '弥生会計(仕訳データのインポート)']].map(([v, l]) => `<option value="${v}"${v === fmt0 ? ' selected' : ''}>${l}</option>`).join('')}</select>
+    <label class="k" for="ax-rate" style="display:block;margin-top:10px">売上の消費税率</label><select id="ax-rate" class="mq-sel" style="max-width:none;width:100%"><option value="8"${rate === '8' ? ' selected' : ''}>8%(軽減税率。持ち帰り・菓子・パンなど)</option><option value="10"${rate === '10' ? ' selected' : ''}>10%(店内での飲食など)</option></select>
+    <div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><b style="font-size:14px">二重計上を防ぐための設定</b>
+      <label class="k" style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="ax-bank"${lk.bank ? ' checked' : ''}><span>会計ソフトで銀行口座・クレジットカードを連携している<br>→ 現金払い以外の仕入れを「買掛金」として出力します。会計ソフト側で銀行明細と消し込むことで、経費の二重計上を防げます</span></label>
+      <label class="k" style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="ax-reg"${lk.reg ? ' checked' : ''}><span>会計ソフトでレジ(Airレジ・スマレジなど)を連携している<br>→ 売上はレジ連携で計上されるため、出力しません</span></label>
+      ${done0 ? `<p class="k" style="margin:8px 0 0;color:var(--warn-ink,#a15c00)">この月は ${esc(done0.at.slice(5).replace('-', '/'))} に出力済みです。取り込み済みの場合、再度取り込むと二重計上になります。</p>` : ''}</div>
+    <p class="k" style="margin-top:10px">仕入れの科目と税率は、ピタット原価の案のまま出力します。科目が「要確認」のものは仕入高、税率が不明なものは8%として出力し、摘要に「要確認」と記載します。取り込み後、会計ソフトでご確認ください。</p>
+    <div class="ask" style="margin-top:12px"><button class="btn" type="button" id="ax-go">保存する</button></div>`);
+  $('ax-go').onclick = async () => {
+    if (IN_LINE) { chat('LINEの画面からはファイルを保存できません。パソコンまたはスマートフォンのブラウザで開いてください。', 'point'); return; }
+    const fmt = $('ax-fmt').value, sr = $('ax-rate').value; try { localStorage.setItem('shikomi:salesRate', sr); } catch (e) {}
+    const link = { bank: $('ax-bank').checked, reg: $('ax-reg').checked };
+    let r = await api({ kind: 'app_export', month: sel, fmt, salesRate: sr, link });
+    if (!r.ok && r.again) { if (!confirm(r.error + '\nこのまま出力しますか?')) return; r = await api({ kind: 'app_export', month: sel, fmt, salesRate: sr, link, again: true }); }
+    if (!r.ok) { toast(r.error || '出力できませんでした', 'ng'); return; }
+    const bytes = sjisBytes(r.csv.text);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'text/csv' })); a.download = r.csv.name; document.body.appendChild(a); a.click(); a.remove();
+    const w = r.csv.warn || {}; closeSheet();
+    toast(r.csv.n + '件を保存しました' + (w.acct || w.rate ? '(要確認 ' + ((w.acct || 0) + (w.rate || 0)) + '件)' : ''), 'ok');
+  };
+
+}
 function renderJournal() {
   const box = $('journal');
   const ms = Object.keys(D.journal || {}).sort().reverse();
@@ -3216,33 +3436,8 @@ function renderJournal() {
     <div class="ask"><button class="btn" type="button" id="tx-print">印刷・PDFにする</button><button class="btn ghost" type="button" id="tx-csv">CSVで保存</button><button class="btn ghost" type="button" id="tx-acct">会計ソフト用に書き出す</button>${SH('journal') ? '' : '<button class="btn ghost" type="button" id="tx-jcsv">仕訳の案(会計ソフト用CSV)</button>'}</div>${SH('journal') ? '' : '<p class="k" style="margin:8px 0 0">仕訳の案は「日付・借方・貸方・金額・摘要」の形式です。支払いはすべて現金として計上しています。掛け払いや口座引き落としの分は、会計ソフトで修正してください。</p>'}</div>`;
   box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { box.dataset.m = b.dataset.m; renderJournal(); });
   // 会計ソフト向けの書き出し(連携): freee・マネーフォワード・弥生の取り込みの形。売上の税率は選ぶ(持ち帰り・菓子は軽減8%、店内飲食は10%)
-  $('tx-acct').onclick = async () => {
-    let rate = '8'; try { rate = localStorage.getItem('shikomi:salesRate') || '8'; } catch (e) {}
-    const x0 = await api({ kind: 'app_export', month: sel }).catch(() => ({})), lk = (x0 && x0.acctLink) || {}, done0 = x0 && x0.exported;
-    openSheet(`<h2 style="margin:0 70px 8px 0;font-size:19px">会計ソフト用に書き出す(${esc(sel.replace('-', '年'))}月分)</h2>
-      <p class="k">ご利用の会計ソフトの取り込み形式で保存します。会計ソフトの「インポート」から読み込んでください。</p>
-      <label class="k" for="ax-fmt">会計ソフト</label><select id="ax-fmt" class="mq-sel" style="max-width:none;width:100%"><option value="freee">freee会計(取引のインポート)</option><option value="mf">マネーフォワード クラウド会計(仕訳帳のインポート)</option><option value="yayoi">弥生会計(仕訳データのインポート)</option></select>
-      <label class="k" for="ax-rate" style="display:block;margin-top:10px">売上の消費税率</label><select id="ax-rate" class="mq-sel" style="max-width:none;width:100%"><option value="8"${rate === '8' ? ' selected' : ''}>8%(軽減税率。持ち帰り・菓子・パンなど)</option><option value="10"${rate === '10' ? ' selected' : ''}>10%(店内での飲食など)</option></select>
-      <div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><b style="font-size:14px">二重計上を防ぐための設定</b>
-        <label class="k" style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="ax-bank"${lk.bank ? ' checked' : ''}><span>会計ソフトで銀行口座・クレジットカードを連携している<br>→ 現金払い以外の仕入れを「買掛金」として出力します。会計ソフト側で銀行明細と消し込むことで、経費の二重計上を防げます</span></label>
-        <label class="k" style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="ax-reg"${lk.reg ? ' checked' : ''}><span>会計ソフトでレジ(Airレジ・スマレジなど)を連携している<br>→ 売上はレジ連携で計上されるため、出力しません</span></label>
-        ${done0 ? `<p class="k" style="margin:8px 0 0;color:var(--warn-ink,#a15c00)">この月は ${esc(done0.at.slice(5).replace('-', '/'))} に出力済みです。取り込み済みの場合、再度取り込むと二重計上になります。</p>` : ''}</div>
-      <p class="k" style="margin-top:10px">仕入れの科目と税率は、ピタット原価の案のまま出力します。科目が「要確認」のものは仕入高、税率が不明なものは8%として出力し、摘要に「要確認」と記載します。取り込み後、会計ソフトでご確認ください。</p>
-      <div class="ask" style="margin-top:12px"><button class="btn" type="button" id="ax-go">保存する</button></div>`);
-    $('ax-go').onclick = async () => {
-      if (IN_LINE) { chat('LINEの画面からはファイルを保存できません。パソコンまたはスマートフォンのブラウザで開いてください。', 'point'); return; }
-      const fmt = $('ax-fmt').value, sr = $('ax-rate').value; try { localStorage.setItem('shikomi:salesRate', sr); } catch (e) {}
-      const link = { bank: $('ax-bank').checked, reg: $('ax-reg').checked };
-      let r = await api({ kind: 'app_export', month: sel, fmt, salesRate: sr, link });
-      if (!r.ok && r.again) { if (!confirm(r.error + '\nこのまま出力しますか?')) return; r = await api({ kind: 'app_export', month: sel, fmt, salesRate: sr, link, again: true }); }
-      if (!r.ok) { toast(r.error || '出力できませんでした', 'ng'); return; }
-      const bytes = sjisBytes(r.csv.text);
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'text/csv' })); a.download = r.csv.name; document.body.appendChild(a); a.click(); a.remove();
-      const w = r.csv.warn || {}; closeSheet();
-      toast(r.csv.n + '件を保存しました' + (w.acct || w.rate ? '(要確認 ' + ((w.acct || 0) + (w.rate || 0)) + '件)' : ''), 'ok');
-    };
-  };
-  const getX = async () => { const r = await api({ kind: 'app_export', month: sel }); if (!r.ok) { toast(r.error || '出力できませんでした', 'ng'); return null; } return r; };
+  $('tx-acct').onclick = () => openAcctExport(sel);
+  const getX = async () => { const r = await api({ kind: 'app_export', month: sel, mark: true }); if (!r.ok) { toast(r.error || '出力できませんでした', 'ng'); return null; } return r; };
   $('tx-print').onclick = async () => { const r = await getX(); if (r) openPrint(taxHtml(r)); };
   $('tx-csv').onclick = async () => {
     const r = await getX(); if (!r) return;
@@ -3407,7 +3602,7 @@ function renderAll() {
 }
 function renderAllInner() {
   U = (D.words || {}).unit || '個';
-  renderToday(); renderIntake(); renderRegClose(); renderCost(); renderHowto(); if (cur === 'label') renderLabel(); else labelStale = true; renderMat(); renderBook(); renderHyg(); renderSales(); renderEv(); renderWs(); renderPost(); renderSet(); applyPlanLocks();
+  renderToday(); renderIntake(); renderRegClose(); renderCost(); renderHowto(); if (cur === 'label') renderLabel(); else labelStale = true; renderMat(); renderBook(); renderHyg(); renderSales(); renderEv(); renderWs(); renderPost(); renderSet(); renderConnBtns(); renderShared(); applyPlanLocks();
   if (cur) tidyPage(cur);
   betaAsk(); mlockBar(); if (PK_KEYS) pkBanner(); else if (PK_OK && !window.__pkl) { window.__pkl = 1; pkLoad(); }
   stuckBind(); if (SORT) sortCard(); else if (CF && !window.__sortl) { window.__sortl = 1; sortLoad(); }
@@ -3500,7 +3695,7 @@ function pageGroups(t) {
   const old = sec.querySelector('.pgbar'); const G = t === 'today' && VIEW() ? null : PAGE_GROUPS[t];
   if (!G) { if (old) old.remove(); return; }
   const hs = pgHeads(sec), ph = sec.querySelector('.ph');
-  const block = k => { if (k === '@top') return hs.length ? pgBetween(sec, ph || null, false, hs[0]) : null; const i = hs.findIndex(h => k[0] === '~' ? pgLabel(h).includes(k.slice(1)) : pgLabel(h).startsWith(k)); if (i < 0) return null; return pgBetween(sec, hs[i], true, hs[i + 1] || null); };
+  const block = k => { if (k === '@top') return hs.length ? pgBetween(sec, ph || null, false, hs[0]).filter(e => !e.closest('[id^="conn-"]')) : null; const i = hs.findIndex(h => k[0] === '~' ? pgLabel(h).includes(k.slice(1)) : pgLabel(h).startsWith(k)); if (i < 0) return null; return pgBetween(sec, hs[i], true, hs[i + 1] || null); };
   const hid = e => { for (let n = e; n && n !== sec; n = n.parentElement) if (n.hidden) return true; return false; };
   const live = G.map(([name, keys]) => [name, keys.map(block).filter(Boolean)]).filter(([, bl]) => bl.some(es => es.some(e => !hid(e))));
   pgLive[t] = live.map(g => g[0]);
@@ -3621,6 +3816,8 @@ function renderSet() {
       <div class="ask"><button class="btn ghost sm" type="button" id="tx-save">税率を保存</button></div></div>` : ''}
     ${D.me && D.me.owner && PL('sales') && !SH('regclose') ? `<div class="set-row" style="display:block"><span>レジ<br><span class="k">POSレジの有無によって、閉店後のレジ締めの方法が変わります。釣銭準備金は、毎朝レジに用意しておく金額です</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">${seg('regmode', [['pos', 'POSレジがある'], ['none', 'POSレジはない']], (D.reg || {}).mode || '')}<span class="k">釣銭準備金</span><input id="rg-fl" inputmode="numeric" style="width:7em" value="${(D.reg || {}).float || ''}" aria-label="釣銭準備金"><span class="k">円</span><button class="btn ghost sm" type="button" id="rg-fls">決定</button></div></div>` : ''}
     ${D.me && D.me.owner ? `<div class="set-row"><span>金額表示のロック<br><span class="k">店舗のタブレットを置いたままにしても、売上や原価を見られないようにします。設定した時間操作がないと非表示になり、再表示には各自の4桁の暗証番号が必要です</span></span><div class="seg" id="mlock-seg">${[[0, '使用しない'], [5, '5分'], [10, '10分'], [30, '30分']].map(([v, l]) => `<button type="button" data-ml="${v}" aria-pressed="${((MLOCK || {}).min || 0) === v}">${l}</button>`).join('')}</div></div>` : ''}
+    ${D.me && D.me.owner && !isSharedDev() ? `<div class="set-row" style="display:block"><span>共用タブレット</span><div id="shared-set"><p class="k">読み込んでいます…</p></div></div>` : ''}
+    ${D.me && D.me.owner ? `<div class="set-row" style="display:block"><span>お使いのレジ・会計ソフト<br><span class="k">選んだ道具に合わせて、売上の取り込みと税理士さん・会計ソフトへの書き出しの手順を表示します。選ばなくても使えます</span></span>${toolsBox('set-tools')}<label class="k" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="set-nudge"${D.toolsNudge !== false ? ' checked' : ''}>毎月3日に、先月の売上の取り込みと税理士さんに渡すまとめをお知らせする(月に1回)</label></div>` : ''}
     ${D.me && D.me.owner && (D.jobList || []).length ? `<div class="set-row" style="display:block"><span>利用する業務<br><span class="k">選択した業務の画面が、メニューの上位に表示されます。撮影・取り込み一覧・原価・食品表示・衛生・帳簿は常に表示されます。その他の画面は「その他の機能」から開けます</span></span><div class="seg" id="jobs" style="flex-wrap:wrap;margin-top:8px">${D.jobList.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${jobsNow().includes(k)}">${l}</button>`).join('')}</div></div>` : ''}
     ${D.me && D.me.owner && CF ? `<div class="set-row" style="display:block"><span>店舗のデータを書き出す<br><span class="k">店舗の記録をすべて、いつでも書き出せます(解約時も同様です)。表ごとのCSVはExcelで開けます。店主のみ利用できます</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" type="button" id="exp-all">すべて書き出す</button></div><div id="exp-list" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div></div>` : ''}
     ${D.me && D.me.owner && (D.hideable || []).length ? `<div class="set-row" style="display:block"><span>お店で使わない画面<br><span class="k">お店全体で使わない画面を非表示にすると、全員のメニューに表示されなくなります。データは削除されず、いつでも再表示できます。メンバーごとの表示は「メンバー」で設定します</span></span><div class="seg" id="hide-tabs" style="flex-wrap:wrap;margin-top:8px">${D.hideable.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${!(D.hidden || []).includes(k)}">${l}</button>`).join('')}</div></div>` : ''}
@@ -3686,6 +3883,8 @@ function renderSet() {
     toast('全データを書き出しました。表ごとのCSVは下のボタンから保存できます', 'ok');
   };
   if ($('jobs')) $('jobs').querySelectorAll('button').forEach(b => b.onclick = () => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); setValueX({ field: 'jobs', value: [...$('jobs').querySelectorAll('[aria-pressed="true"]')].map(x => x.dataset.k) }); });
+  bindTools('set-tools'); if ($('shared-set')) sharedSetBox();
+  if ($('set-nudge')) $('set-nudge').onchange = async () => { const r = await api({ kind: 'app_set', field: 'tools', value: { nudge: $('set-nudge').checked } }); if (r.ok) { D = r.data; toast($('set-nudge').checked ? 'お知らせを受け取ります' : 'お知らせを止めました', 'ok'); } };
   if ($('hide-tabs')) $('hide-tabs').querySelectorAll('button').forEach(b => b.onclick = () => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); setValueX({ field: 'hidetabs', value: [...$('hide-tabs').querySelectorAll('[aria-pressed="false"]')].map(x => x.dataset.k) }); });
   if ($('rg-fls')) $('rg-fls').onclick = () => setValueX({ field: 'regset', value: { float: $('rg-fl').value.trim() || '0' } });
   if ($('tg-save')) $('tg-save').onclick = () => { const v = parseFloat($('tg-v').value); if (!(v >= 5 && v <= 90)) { $('tg-v').focus(); chat('目標原価率は5〜90(%)の範囲で入力してください'); return; } setValueX({ field: 'target', value: v }); };
