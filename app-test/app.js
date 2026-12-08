@@ -128,7 +128,7 @@ function notices() {
       ${st ? `<div class="ask"><button class="btn sm" type="button" data-unk-st="${esc(n)}">「${esc(st[0])}」として登録</button><span class="k">表示: ${esc(st[1])}${st[2] ? '・アレルゲン: ' + esc(st[2]) : ''}</span></div>` : ''}
       <div class="ask"><select id="unk-${i}" class="mq-sel" aria-label="「${esc(n)}」と同じ材料"><option value="">登録済みの材料から選ぶ…</option>${matNames.map(m => `<option${m === g ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select><button class="btn ghost sm" type="button" data-unk-same="${i}" data-n="${esc(n)}">同じ材料にする</button><button class="btn ghost sm" type="button" data-unk-new="${esc(n)}">新しく登録</button></div></div>`; }).join('');
     list.push({ type: 'q', html: `<p><b>未登録の材料 ${unknown.size}種</b></p><p class="k">レシピの材料名が材料一覧に見つかりません。「名前をまとめて照合」を押すと、表記の異なる材料(Soft Mix とソフトMix など)をAIがまとめて照合します。残った材料のみ選択してください。</p>
-      <div class="ask"><button class="btn" type="button" id="unk-ai">名前をまとめて照合</button></div><div class="mq">${rows}</div>` });
+      <div class="ask"><button class="btn" type="button" id="unk-ai">名前をまとめて照合</button>${[...unknown].some(n => guess(n)) ? `<button class="btn ghost" type="button" id="unk-all">選択済みの材料でまとめて登録</button>` : ''}</div><div class="mq">${rows}</div>` });
   }
   if (noPrice.size) list.push({ type: 'q', html: `<p><b>単価が未登録の材料 ${noPrice.size}種</b></p><p class="k">請求書を撮影すると自動で登録されます。分かる材料は、購入金額と量をご入力ください。</p>
     <div class="mq">${[...noPrice].map(n => `<div class="mq-row"><div class="mq-h"><b>${esc(n)}</b>${forTxt(n)}</div>${unkForm(n)}</div>`).join('')}</div>` });
@@ -202,6 +202,14 @@ function renderToday() {
   $('notices').querySelectorAll('[data-unk-same]').forEach(b => b.onclick = () => { const sel = $('unk-' + b.dataset.unkSame); if (!sel.value) { sel.focus(); chat('一覧から材料を選択してください'); return; } setValueX({ field: 'mat', name: sel.value, value: { alias: b.dataset.n } }); });
   $('notices').querySelectorAll('[data-unk-new]').forEach(b => b.onclick = () => { show('mat', true); setTimeout(() => matEdit(null, { name: b.dataset.unkNew }), 100); });
   $('notices').querySelectorAll('[data-unk-st]').forEach(b => b.onclick = () => setValueX({ field: 'matstarter', name: b.dataset.unkSt }));
+  if ($('unk-all')) $('unk-all').onclick = async () => {
+    const b = $('unk-all'), xs = [...$('notices').querySelectorAll('[data-unk-same]')].map(x => [$('unk-' + x.dataset.unkSame).value, x.dataset.n]).filter(x => x[0]);
+    if (!xs.length) { chat('一覧から材料を選択してください'); return; }
+    b.disabled = true; b.textContent = '登録しています…'; let ok = 0, last = null;
+    for (const [name, alias] of xs) { const r = await api({ kind: 'app_set', field: 'mat', name, value: { alias } }).catch(() => null); if (r && r.ok) { ok++; last = r.data; } }
+    if (last) { D = last; renderAll(); } else load();
+    toast(`${ok}件の材料をまとめて登録しました。次回からは同じ名前で確認しません`, 'ok');
+  };
   if ($('unk-ai')) $('unk-ai').onclick = async () => { const b = $('unk-ai'); b.disabled = true; b.textContent = '照合しています…'; await setValueX({ field: 'matmatch' }); };
   const q = list.length; const bd = $('badge'); bd.textContent = q; bd.hidden = !q;
   const up0 = unpaid(), bb = $('badge-book'); bb.textContent = up0.length; bb.hidden = !up0.length;
@@ -615,7 +623,7 @@ function contactsBox() {
   const cand = [...new Set(sup.concat(tos))].filter(n => !cs.find(c => c.name === n));
   return `${orderOn() ? '<div class="od-entry"><div><b>発注書をつくる</b><span class="k">仕入先を選ぶと、いつもの品と前回の数が出ます。FAXで送れる形で印刷・PDFにします</span></div><button class="btn" type="button" id="od-open">発注書をつくる</button></div>' : ''}${cs.length ? '' : '<p class="k" style="margin:0 0 8px">まだありません。請求書を撮影すると仕入先が自動で登録されます。手入力で追加することもできます</p>'}
     ${cs.map(c => `<div class="contact-row"><b>${esc(c.name)}</b><span class="k">${esc(c.kind)}</span><span class="tel">${c.tel ? `<a href="tel:${esc(c.tel.replace(/[^\\d+]/g, ''))}">☎ ${esc(c.tel)}</a>` : '<span class="k">電話番号未登録</span>'}</span><span class="k">${esc(c.person)}${c.regno ? ` · ${esc(c.regno)}` : ''}${c.fax ? ` · FAX ${esc(c.fax)}` : ''}</span><button class="btn ghost sm" type="button" data-ct-edit="${esc(c.name)}">編集</button>${c.addr ? `<div class="k" style="grid-column:1/-1;margin-top:-4px">住所: ${esc(c.addr)}</div>` : ''}${c.bank || c.number ? `<div class="k" style="grid-column:1/-1;margin-top:-4px">振込先: ${esc([c.bank, c.branch, c.type, c.number, c.holder].filter(Boolean).join(' '))}</div>` : ''}</div>`).join('')}
-    ${cs.length ? '<div class="ask"><button class="btn ghost" type="button" id="ct-add">＋ 仕入先・卸先を追加</button></div>' : ''}<div id="ct-form" style="margin-top:12px"${cs.length ? ' hidden' : ''}><div class="fld"><span class="k">名称</span><input id="ct-name" list="ct-cand" placeholder="仕入先・卸先の名称"><datalist id="ct-cand">${cand.map(n => `<option value="${esc(n)}">`).join('')}</datalist><span class="k">種類</span><div class="seg" id="ct-kind">${['業者', '卸先', 'その他'].map((k, i) => `<button type="button" data-v="${k}" aria-pressed="${i === 0}">${k === '業者' ? '仕入先' : k}</button>`).join('')}</div><span class="k">電話</span><input id="ct-tel" inputmode="tel" placeholder="電話番号"><input id="ct-fax" inputmode="tel" placeholder="FAX番号(発注書を送る先)"><span class="k">担当者</span><input id="ct-person" placeholder="担当者名"><span class="k">住所</span><input id="ct-addr" placeholder="住所"><span class="k">登録番号</span><input id="ct-regno" placeholder="T から始まる13桁(インボイス)" autocomplete="off">${noMoney() ? '<span class="k">振込先</span><span class="k">店主と、金額の閲覧権限がある方のみ表示されます</span>' : `<span class="k">振込先</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input id="ct-bank" placeholder="銀行"><input id="ct-branch" placeholder="支店"><select id="ct-type" class="sel"><option value="">種別</option><option>普通</option><option>当座</option></select><input id="ct-number" inputmode="numeric" placeholder="口座番号"><input id="ct-holder" placeholder="名義(カナ)" style="grid-column:1/-1"></div>`}</div><p class="k" style="margin:4px 0 0">請求書を撮影すると、電話番号・担当者・住所・振込先が自動で入力されます(読み取れなかった項目は空欄のままです)</p><div class="ask"><button class="btn" type="button" id="ct-save">連絡先を保存</button><button class="btn ghost" type="button" id="ct-del" hidden>削除</button></div></div>`;
+    ${cs.length ? '<div class="ask"><button class="btn ghost" type="button" id="ct-add">＋ 仕入先・卸先を追加</button></div>' : ''}<div id="ct-form" style="margin-top:12px"${cs.length ? ' hidden' : ''}><div class="fld"><span class="k">名称</span><input id="ct-name" list="ct-cand" placeholder="仕入先・卸先の名称"><datalist id="ct-cand">${cand.map(n => `<option value="${esc(n)}">`).join('')}</datalist><span class="k">種類</span><div class="seg" id="ct-kind">${['業者', '卸先', 'その他'].map((k, i) => `<button type="button" data-v="${k}" aria-pressed="${i === 0}">${k === '業者' ? '仕入先' : k}</button>`).join('')}</div><span class="k">電話</span><input id="ct-tel" inputmode="tel" placeholder="電話番号"><span class="k">FAX</span><input id="ct-fax" inputmode="tel" placeholder="FAX番号(発注書を送る先)"><span class="k">担当者</span><input id="ct-person" placeholder="担当者名"><span class="k">住所</span><input id="ct-addr" placeholder="住所"><span class="k">登録番号</span><input id="ct-regno" placeholder="T から始まる13桁(インボイス)" autocomplete="off">${noMoney() ? '<span class="k">振込先</span><span class="k">店主と、金額の閲覧権限がある方のみ表示されます</span>' : `<span class="k">振込先</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input id="ct-bank" placeholder="銀行"><input id="ct-branch" placeholder="支店"><select id="ct-type" class="sel"><option value="">種別</option><option>普通</option><option>当座</option></select><input id="ct-number" inputmode="numeric" placeholder="口座番号"><input id="ct-holder" placeholder="名義(カナ)" style="grid-column:1/-1"></div>`}</div><p class="k" style="margin:4px 0 0">請求書を撮影すると、電話番号・担当者・住所・振込先が自動で入力されます(読み取れなかった項目は空欄のままです)</p><div class="ask"><button class="btn" type="button" id="ct-save">連絡先を保存</button><button class="btn ghost" type="button" id="ct-del" hidden>削除</button></div></div>`;
 }
 const ctv = id => { const e = $(id); return e ? e.value.trim() : ''; }, ctset = (id, v) => { const e = $(id); if (e) e.value = v; };
 function bindContacts(root) {
@@ -2421,7 +2429,8 @@ function nutrBox(p) {
 let matF = 'all';
 function renderMat() {
   const f = $('mat-filter');
-  f.innerHTML = [['all', 'すべて'], ['low', '在庫'], ['est', '仮だけ'], ['up', '値上がり']].map(([k, l]) => `<button class="chip" type="button" data-f="${k}" aria-pressed="${k === matF}">${l}</button>`).join('');
+  if (SH('stock') && matF === 'low') matF = 'all';
+  f.innerHTML = [['all', 'すべて'], ...(SH('stock') ? [] : [['low', '在庫']]), ['est', '仮の単価'], ['up', '値上がり']].map(([k, l]) => `<button class="chip" type="button" data-f="${k}" aria-pressed="${k === matF}">${l}</button>`).join('');
   f.querySelectorAll('.chip').forEach(b => b.onclick = () => { matF = b.dataset.f; renderMat(); });
   const upNames = new Set(D.ups.map(u => u.item));
   let rows = D.materials.filter(m => !m.packaging);
@@ -3614,12 +3623,12 @@ function renderSet() {
     ${D.me && D.me.owner ? `<div class="set-row"><span>金額表示のロック<br><span class="k">店舗のタブレットを置いたままにしても、売上や原価を見られないようにします。設定した時間操作がないと非表示になり、再表示には各自の4桁の暗証番号が必要です</span></span><div class="seg" id="mlock-seg">${[[0, '使用しない'], [5, '5分'], [10, '10分'], [30, '30分']].map(([v, l]) => `<button type="button" data-ml="${v}" aria-pressed="${((MLOCK || {}).min || 0) === v}">${l}</button>`).join('')}</div></div>` : ''}
     ${D.me && D.me.owner && (D.jobList || []).length ? `<div class="set-row" style="display:block"><span>利用する業務<br><span class="k">選択した業務の画面が、メニューの上位に表示されます。撮影・取り込み一覧・原価・食品表示・衛生・帳簿は常に表示されます。その他の画面は「その他の機能」から開けます</span></span><div class="seg" id="jobs" style="flex-wrap:wrap;margin-top:8px">${D.jobList.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${jobsNow().includes(k)}">${l}</button>`).join('')}</div></div>` : ''}
     ${D.me && D.me.owner && CF ? `<div class="set-row" style="display:block"><span>店舗のデータを書き出す<br><span class="k">店舗の記録をすべて、いつでも書き出せます(解約時も同様です)。表ごとのCSVはExcelで開けます。店主のみ利用できます</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" type="button" id="exp-all">すべて書き出す</button></div><div id="exp-list" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div></div>` : ''}
-    ${D.me && D.me.owner && (D.hideable || []).length ? `<div class="set-row" style="display:block"><span>表示する画面<br><span class="k">使わない画面を非表示にすると、メニューに表示されなくなります。データは削除されず、いつでも再表示できます</span></span><div class="seg" id="hide-tabs" style="flex-wrap:wrap;margin-top:8px">${D.hideable.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${!(D.hidden || []).includes(k)}">${l}</button>`).join('')}</div></div>` : ''}
+    ${D.me && D.me.owner && (D.hideable || []).length ? `<div class="set-row" style="display:block"><span>お店で使わない画面<br><span class="k">お店全体で使わない画面を非表示にすると、全員のメニューに表示されなくなります。データは削除されず、いつでも再表示できます。メンバーごとの表示は「メンバー」で設定します</span></span><div class="seg" id="hide-tabs" style="flex-wrap:wrap;margin-top:8px">${D.hideable.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${!(D.hidden || []).includes(k)}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="set-row"><span>業種<br><span class="k">衛生管理計画のひな形と、AIへの補足に使います</span>${(D.words || {}).biz ? '' : '<br><span class="pill">未記入</span>'}</span>${seg('biz', ((D.words || {}).list || []).map(b => [b, b]), (D.words || {}).biz)}</div>
     `) + grp('お知らせ', 'hyg', `
     <div class="set-row"><span>衛生記録のお知らせ<br><span class="k">未記録の場合に、LINEでお知らせする時刻</span></span><div class="seg" id="hygnotice" style="flex-wrap:wrap;justify-content:flex-end">${[['off', '送らない'], ['9', '9時'], ['12', '12時'], ['15', '15時'], ['17', '17時'], ['19', '19時'], ['21', '21時']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String((D.shopInfo || {}).hygNotice || '17') === v}">${l}</button>`).join('')}</div></div>
     <div class="set-row"><span>定休日<br><span class="k">衛生記録のお知らせを停止</span></span><div class="seg" id="closed">${['月', '火', '水', '木', '金', '土', '日'].map(w => `<button type="button" data-w="${w}" aria-pressed="${((D.shopInfo || {}).closed || '').includes(w)}">${w}</button>`).join('')}</div></div>
-    `) + (D.me && D.me.owner && optInUse() ? grp('オプション', 'set', optBox()) : '') + grp('仕入先・卸先', 'book', '<p class="k" style="margin:0 0 8px">電話番号・担当者・振込先の一覧は、メニューの「仕入先・卸先」にあります</p><button class="btn ghost" type="button" id="set-ct">仕入先・卸先の一覧を開く</button>') + grp('店舗情報', 'ws', `<p class="k" style="margin:0 0 8px">卸の請求書と、ラベルの製造者欄に記載されます</p>
+    `) + (D.me && D.me.owner && optInUse() ? grp('オプション', 'set', optBox()) : '') + grp('店舗情報', 'ws', `<p class="k" style="margin:0 0 8px">卸の請求書と、ラベルの製造者欄に記載されます</p>
     <div class="set-row" style="display:block;padding-top:0">
       <div class="fld" style="margin-top:8px">${[['name', '店名'], ['rep', '代表者'], ['addr', '住所'], ['tel', '電話'], ['fax', 'FAX'], ['reg', '登録番号(T〜)'], ['bank', '振込先']].map(([k, l]) => `<span class="k">${l}</span><input data-shop="${k}" value="${esc((D.shopInfo || {})[k] || '')}">`).join('')}</div>
       <div class="ask"><button class="btn" type="button" id="shop-save">店舗情報を保存</button></div></div>`) + grp('データの取り扱い', 'label', `
@@ -3655,7 +3664,6 @@ function renderSet() {
   };
   document.querySelectorAll('[data-a2]').forEach(b => b.onclick = () => a2hsHelp(b.dataset.a2));
   if ($('set-janpre-save')) $('set-janpre-save').onclick = () => setValueX({ field: 'janpre', value: $('set-janpre').value.trim() });
-  $('set-ct').onclick = () => show('ct');
   document.querySelectorAll('[data-optgo]').forEach(b => b.onclick = () => { const o = OPT_LIST.find(x => x.id === b.dataset.optgo); if (o) o.go[1](); });
   document.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => optConfirm(b.dataset.opt, b.dataset.on === '1'));
   renderMembers();
@@ -5158,11 +5166,17 @@ function sortDraw() {
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${x.undo ? `<button class="btn ghost sm" type="button" data-undo="${esc(x.id)}">取り消す(登録前の状態に戻す)</button>` : ''}${x.photo ? `<button class="btn ghost sm" type="button" data-share="${esc(x.id)}">サポートに確認を依頼</button>` : ''}</div>
       <div data-sharebox="${esc(x.id)}" hidden style="margin-top:8px"><textarea rows="3" placeholder="問題の内容(例: 材料が別の欄に登録された)" style="width:100%"></textarea><p class="k" style="margin:4px 0">この写真1枚のみ、ピタット原価のサポート担当が閲覧できるようになります。他の写真や帳簿は閲覧できません。</p><button class="btn sm" type="button" data-sharego="${esc(x.id)}">送る</button></div>
       </div></div>`;
+  // 12/8 確認待ちは、同じ種類・同じ名前を並べ、まとめて確認できるようにする(【ご注意】のものは1件ずつ)
+  const holdHtml = xs => { if (!xs.length) return ''; const key = x => (x.kind || '') + '|' + (x.title || ''); xs = xs.slice().sort((a, b) => key(a).localeCompare(key(b), 'ja') || a.at - b.at);
+    const bulkOk = x => !/^【ご注意】/.test(x.result || '') && x.kind !== 'レシピ', okAll = xs.filter(bulkOk), cnt = {}; okAll.forEach(x => cnt[key(x)] = (cnt[key(x)] || 0) + 1); const seen = new Set();
+    return `<h3 style="margin:14px 0 4px;font-size:16px">確認待ち <span class="k">${xs.length}</span></h3><p class="k" style="margin:0 0 6px">店主、またはレシピの編集権限がある方が確認します。読み取った内容が合っていれば、まとめて登録できます。一度確認した材料の袋は、次回から確認なしで登録します。</p>` +
+      (okAll.length >= 2 ? `<div class="ask" style="margin:0 0 6px"><button class="btn" type="button" data-okall="*">まとめて確認して登録(${okAll.length}件)</button>${okAll.length < xs.length ? `<span class="k">【ご注意】の付いたものと、登録済みのレシピの置き換え(${xs.length - okAll.length}件)は、1件ずつ確認してください</span>` : ''}</div>` : '') +
+      xs.map(x => { const k = key(x), head = cnt[k] >= 2 && !seen.has(k) ? (seen.add(k), `<div class="ask" style="margin:10px 0 0"><span class="k">「${esc(x.title || '')}」の${esc(x.kind || '')}が${cnt[k]}件あります</span><button class="btn ghost sm" type="button" data-okall="${esc(k)}">この${cnt[k]}件をまとめて確認</button></div>`) : ''; return head + row(x); }).join(''); };
   const grp = (t, xs, note) => xs.length ? `<h3 style="margin:14px 0 4px;font-size:16px">${t} <span class="k">${xs.length}</span></h3>${note ? `<p class="k" style="margin:0 0 4px">${note}</p>` : ''}${xs.map(row).join('')}` : '';
   box.innerHTML = (L.length || costGaps().length ? '' : '<p class="k">取り込みはまだありません。「撮影」から、納品書・レシピ・裏面表示・売上の伝票・ラベル・機器の画面などを撮影してください。</p>') +
     grp('回答が必要なもの', L.filter(x => x.state === '聞く'), '回答すると、その内容で再度読み取ります。次回からは同じ確認をしません') +
     gapHtml() +
-    grp('確認待ち', L.filter(x => x.state === '確かめ'), '店主、またはレシピの編集権限がある方が確認します') +
+    holdHtml(L.filter(x => x.state === '確かめ')) +
     grp('登録済み(7日間)', L.filter(x => x.state === '済')) + grp('削除済み(7日間)', L.filter(x => x.state === '消した'));
   box.querySelectorAll('[data-img]').forEach(b => { const id = b.dataset.img; if (!id) return; if (!sortImgs[id]) api({ kind: 'app_img_get', id }).then(r => { if (r.ok) { sortImgs[id] = 'data:' + r.type + ';base64,' + r.data; const im = b.querySelector('img') || document.createElement('img'); im.src = sortImgs[id]; im.alt = ''; im.style.cssText = 'width:100%;height:100%;object-fit:cover'; b.innerHTML = ''; b.appendChild(im); } }); b.onclick = () => { if (sortImgs[id]) openPrint(`<img src="${sortImgs[id]}" style="max-width:100%">`, { bare: true }); }; });
   box.querySelectorAll('[data-ans]').forEach(b => b.onclick = () => sortDo(b.dataset.ans, { act: 'answer', choice: b.dataset.c }, b));
@@ -5170,6 +5184,7 @@ function sortDraw() {
   box.querySelectorAll('[data-matc]').forEach(b => b.onclick = () => sortDo(b.dataset.matc, { act: 'mat', value: b.dataset.v }, b));
   box.querySelectorAll('[data-mat]').forEach(b => b.onclick = () => { const v = box.querySelector(`[data-matin="${CSS.escape(b.dataset.mat)}"]`).value.trim(); if (!v) return; sortDo(b.dataset.mat, { act: 'mat', value: v }, b); });
   box.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const x = (SORT || []).find(y => y.id === b.dataset.ok); if (x && x.dev) sortApplyDev(x.dev); sortDo(b.dataset.ok, { act: 'ok' }, b); });
+  box.querySelectorAll('[data-okall]').forEach(b => b.onclick = () => sortOkAll(b.dataset.okall, b));
   box.querySelectorAll('[data-drop]').forEach(b => twice(b, 'もう一度押すと削除します', () => sortDo(b.dataset.drop, { act: 'drop' }, b)));
   box.querySelectorAll('[data-undo]').forEach(b => twice(b, 'もう一度押すと取り消します', () => sortDo(b.dataset.undo, { act: 'undo' }, b)));
   box.querySelectorAll('[data-share]').forEach(b => b.onclick = () => { const sb = box.querySelector(`[data-sharebox="${CSS.escape(b.dataset.share)}"]`); sb.hidden = !sb.hidden; if (!sb.hidden) sb.querySelector('textarea').focus(); });
@@ -5248,6 +5263,17 @@ function sortApplyDev(dv) {
     else { S.mode = 'sheet'; S.sheet = 'custom'; S.custom = Object.assign({}, S.custom, { w: dv.w, h: dv.h }); }
   }
   lsSet(S); toast('この端末のラベル印刷の設定を変更しました(食品表示の印刷画面で確認できます)', 'ok');
+}
+// 12/8 確認待ちをまとめて登録する(1件ずつ順に。途中で止まったものは残す)
+async function sortOkAll(k, btn) {
+  const key = x => (x.kind || '') + '|' + (x.title || '');
+  const xs = (SORT || []).filter(x => x.state === '確かめ' && !/^【ご注意】/.test(x.result || '') && x.kind !== 'レシピ' && (k === '*' || key(x) === k)); if (!xs.length) return;
+  if (btn) { btn.disabled = true; btn.textContent = '登録しています…'; }
+  let ok = 0, ng = 0, last = null; const sec = boxTimeTake(), per = Math.round(sec / xs.length);
+  for (const x of xs) { if (x.dev) sortApplyDev(x.dev); const r = await api({ kind: 'app_sort_act', id: x.id, act: 'ok', sec: per }).catch(() => ({ ok: false })); if (r && r.ok) { ok++; if (r.data) last = r.data; } else ng++; }
+  if (last) { D = last; renderAll(); }
+  toast(`${ok}件を確認して登録しました${ng ? `(${ng}件は登録できませんでした。1件ずつご確認ください)` : ''}`, ng ? 'ng' : 'ok');
+  await sortLoad(); if (!last) load();
 }
 async function sortDo(id, o, btn) {
   if (btn) btn.disabled = true;
