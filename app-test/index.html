@@ -1268,6 +1268,7 @@ body.pdet-on{overflow:hidden}
   </section>
   <section id="t-book" hidden>
     <div class="ph"><div><h1>帳簿</h1><p class="lead">請求書・レシート・官公庁からの書類を撮影すると、種類ごとに整理し、支払いの期限をお知らせします。PDFや受発注システムのCSVもまとめて取り込めます。<br><b>使い道:</b> 月末の支払いの確認と、税理士さん・会計ソフトに渡す資料づくりのためのものです。支払いが済んだら「支払済にする」を押すだけで、未払いの一覧から消えます。</p></div><div class="acts"><label class="btn ghost">PDF・CSVを取り込む<input type="file" id="book-doc" accept=".pdf,.csv,.txt,.tsv,application/pdf,text/csv,text/plain" multiple hidden></label><button class="btn ghost" type="button" id="book-copy-top">この月をコピー</button></div></div>
+    <div id="conn-book"></div>
     <div id="book-doc-out" hidden></div>
     <div class="stack" id="pays"></div>
     <div id="nippo"></div>
@@ -1308,6 +1309,7 @@ body.pdet-on{overflow:hidden}
   </section>
   <section id="t-sales" hidden>
     <div class="ph"><div><h1>商品分析</h1><p class="lead">レジの精算レシートを撮影すると売上を記録し、原価が登録済みの商品は粗利を算出します。</p></div></div>
+    <div id="conn-sales"></div>
     <div id="money-box"></div>
     <div id="gap-wrap" hidden><h1 class="sub">理論と実際の差</h1><p class="lead">レシピ上の材料費(理論値)と、請求書の仕入額(実際値)を月別に比較します。差額にはロス・分量のばらつき・単価差・在庫の増減が含まれるため、目安としてご確認ください。</p><div class="card" id="gap"></div></div>
     <div id="course-wrap"><h1 class="sub">コース・セット・飲み放題の売価</h1><p class="lead">商品を組み合わせて1人前の原価を算出し、目標原価率に合わせた売価を提案します。宴会料金の設定もこちらで行います。</p><div class="card" id="courses"></div><div class="card" id="party" style="margin-top:12px"></div></div>
@@ -1395,6 +1397,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=254"></script>
+<script src="app.js?v=255"></script>
 </body>
 </html>
