@@ -304,10 +304,10 @@ function todoItems(q) {
   const t = [], me = profileName || '';
   // 印をつけた仕事に入っていないのに使っているもの → メニューの前に出すか聞く(1回押したら、今後表示しない)
   if (D.me && D.me.owner && Array.isArray(D.jobs)) jobSignals().filter(j => !D.jobs.includes(j)).forEach(j => { let seen = ''; try { seen = localStorage.getItem('shikomi:jobsug:' + j) || ''; } catch (e) {} if (seen) return; const l = { ws: ['卸', '卸の納品が入っています'], stock: ['在庫', '在庫の数が入っています'], cal: ['予定', '予定が入っています'] }[j]; t.push({ c: 'more', ic: 'more', b: `「${l[0]}」をメニューの上位に表示しますか`, k: l[1] + '。設定の「利用する業務」で選べます', d: '', star: 1, go: () => { try { localStorage.setItem('shikomi:jobsug:' + j, '1'); } catch (e) {} show('set'); setTimeout(() => { const el = $('jobs'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200); } }); });
-  // 12/8 月に1回(3日から): 先月の売上の取り込み・税理士さんに渡すまとめ。済んだら消える
+  // 12/8 月に1回(3日から): 先月の売上の取り込み・税理士に渡すまとめ。済んだら消える
   const cn = D.connNudge; if (cn && new Date().getDate() >= 3 && D.me && (D.me.owner || D.me.money)) { const ml = +cn.month.slice(5) + '月';
     if (cn.sales) t.push({ c: 'sales', ic: 'sales', b: `${ml}の売上を取り込みましょう`, k: `${TOOL_NAME[(D.tools || {}).reg] || 'レジ'}の書き出し手順と取り込み口を開きます`, d: '月に1回', star: 2, go: () => openSalesGuide() });
-    if (cn.acct) t.push({ c: 'book', ic: 'book', b: `税理士さんに渡す${ml}分のまとめができています`, k: (D.tools || {}).acct === 'tax' || (D.tools || {}).acct === 'other' ? '印刷・PDF・CSVで渡せます' : `${TOOL_NAME[(D.tools || {}).acct]}の形で書き出します`, d: '月に1回', star: 2, go: () => openAcctGuide() }); }
+    if (cn.acct) t.push({ c: 'book', ic: 'book', b: `税理士に渡す${ml}分のまとめができています`, k: (D.tools || {}).acct === 'tax' || (D.tools || {}).acct === 'other' ? '印刷・PDF・CSVで渡せます' : `${TOOL_NAME[(D.tools || {}).acct]}の形で書き出します`, d: '月に1回', star: 2, go: () => openAcctGuide() }); }
   (D.memos || []).filter(m => !m.seen.includes(me)).slice(0, 3).forEach(m => t.push({ c: 'post', ic: 'memo', b: `共有: ${m.text}`, k: `${m.by}から`, d: '', star: 3, go: () => $('memos').scrollIntoView({ behavior: 'smooth', block: 'start' }) }));
   if (!noMoney()) unpaid().forEach(p => { const dd = p.due ? dayDiff(p.due) : null; if (dd == null || dd <= 7) t.push({ c: 'book', ic: 'book', b: `${p.supplier}への支払い ${yen(p.total)}`, k: `${+p.month.slice(5) || p.month}月分`, d: dd == null ? '期限なし' : dd < 0 ? `${-dd}日超過` : dd === 0 ? '本日まで' : dd === 1 ? '明日まで' : md(p.due) + 'まで', due: dd != null && dd <= 1, star: dd != null && dd <= 1 ? 3 : 2, go: () => show('book') }); });
   const regs = noMoney() ? [] : (D.priceChanges || []).filter(x => !x.done); if (regs.length) t.push({ c: 'sales', ic: 'sales', b: `レジの売価の変更 ${regs.length}品`, k: regs.slice(0, 3).map(x => `${x.name} ${x.old ? x.old + '→' : ''}${x.now}円`).join('・') + (regs.length > 3 ? ' ほか' : ''), d: regs.some(x => x.at && Date.now() - x.at > DAY) ? '昨日から' : '今日', star: 3, go: () => { $('reg-box').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
@@ -3375,26 +3375,26 @@ function acctGuide(fmt) {
 }
 function openAcctGuide() {
   const t = D.tools || {}, acct = t.acct, pm = prevYm();
-  if (!acct) { openSheet(`<h2 style="margin:0 70px 8px 0;font-size:19px">税理士さん・会計ソフトに渡す</h2><p class="k">お使いの会計ソフトを選ぶと、その形で書き出します。次回からは選んだ形だけを表示します。</p>${toolsBox('cg-tools')}`); bindToolsThen('cg-tools', openAcctGuide); return; }
+  if (!acct) { openSheet(`<h2 style="margin:0 70px 8px 0;font-size:19px">税理士・会計ソフトに渡す</h2><p class="k">お使いの会計ソフトを選ぶと、その形で書き出します。次回からは選んだ形だけを表示します。</p>${toolsBox('cg-tools')}`); bindToolsThen('cg-tools', openAcctGuide); return; }
   if (ACCT_STEPS[acct]) { connOpen(acct); openAcctExport(pm).then(() => markConnSheet()); return; }
   // 税理士に任せている・そのほか: 月のまとめ(印刷・PDF・CSV)を開く
   connOpen('tax'); CONN_DONE = true;
   pgPick.book = '仕分け・税理士'; try { store.set('pg:book', pgPick.book); } catch (e) {} show('book');
   const j = $('journal'); if (j) { if ((D.journal || {})[pm]) j.dataset.m = pm; renderJournal(); setTimeout(() => { const c = $('tx-print'); (c ? c.closest('.card') : j).scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150); }
-  toast(`${+pm.slice(5)}月分のまとめです。「印刷・PDFにする」か「CSVで保存」で税理士さんにお渡しください`, 'ok');
+  toast(`${+pm.slice(5)}月分のまとめです。「印刷・PDFにする」か「CSVで保存」で税理士にお渡しください`, 'ok');
 }
 // 帳簿・商品分析の上に置くボタン
 function renderConnBtns() {
   const t = D.tools || {}, own = D.me && (D.me.owner || D.me.money), ml = +prevYm().slice(5) + '月';
   const btnS = PL('sales') ? `<button class="btn" type="button" data-cg="sales">${ml}の売上を入れる</button>` : '';
-  const btnA = `<button class="btn ghost" type="button" data-cg="acct">税理士さん・会計ソフトに渡す</button>`;
+  const btnA = `<button class="btn ghost" type="button" data-cg="acct">税理士・会計ソフトに渡す</button>`;
   const sub = [t.reg && t.reg !== 'none' ? 'レジ: ' + (TOOL_NAME[t.reg] || 'そのほか') : t.reg === 'none' ? 'レジ: 使っていない' : '', t.acct ? '会計: ' + (TOOL_NAME[t.acct] || (t.acct === 'tax' ? '税理士に任せている' : 'そのほか')) : ''].filter(Boolean).join('・');
   const card = (btns) => own && btns ? `<div class="card" style="margin:0 0 12px"><div class="ask" style="margin:0">${btns}</div><p class="k" style="margin:6px 0 0">${sub ? esc(sub) + '(設定の「お店」で変更できます)' : 'お使いのレジ・会計ソフトに合わせて、手順を表示します'}</p></div>` : '';
   if ($('conn-book')) $('conn-book').innerHTML = card(btnS + btnA);
   if ($('conn-sales')) $('conn-sales').innerHTML = card(btnS);
   document.querySelectorAll('[data-cg]').forEach(b => b.onclick = () => b.dataset.cg === 'sales' ? openSalesGuide() : openAcctGuide());
 }
-// 会計ソフト用に書き出す(帳簿の「仕分け・税理士」と、12/8「税理士さん・会計ソフトに渡す」ボタンから)
+// 会計ソフト用に書き出す(帳簿の「仕分け・税理士」と、12/8「税理士・会計ソフトに渡す」ボタンから)
 async function openAcctExport(sel) {
   const tl = D.tools || {}, fmt0 = ['freee', 'mf', 'yayoi'].includes(tl.acct) ? tl.acct : 'freee';
   let rate = '8'; try { rate = localStorage.getItem('shikomi:salesRate') || '8'; } catch (e) {}
@@ -3817,7 +3817,7 @@ function renderSet() {
     ${D.me && D.me.owner && PL('sales') && !SH('regclose') ? `<div class="set-row" style="display:block"><span>レジ<br><span class="k">POSレジの有無によって、閉店後のレジ締めの方法が変わります。釣銭準備金は、毎朝レジに用意しておく金額です</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">${seg('regmode', [['pos', 'POSレジがある'], ['none', 'POSレジはない']], (D.reg || {}).mode || '')}<span class="k">釣銭準備金</span><input id="rg-fl" inputmode="numeric" style="width:7em" value="${(D.reg || {}).float || ''}" aria-label="釣銭準備金"><span class="k">円</span><button class="btn ghost sm" type="button" id="rg-fls">決定</button></div></div>` : ''}
     ${D.me && D.me.owner ? `<div class="set-row"><span>金額表示のロック<br><span class="k">店舗のタブレットを置いたままにしても、売上や原価を見られないようにします。設定した時間操作がないと非表示になり、再表示には各自の4桁の暗証番号が必要です</span></span><div class="seg" id="mlock-seg">${[[0, '使用しない'], [5, '5分'], [10, '10分'], [30, '30分']].map(([v, l]) => `<button type="button" data-ml="${v}" aria-pressed="${((MLOCK || {}).min || 0) === v}">${l}</button>`).join('')}</div></div>` : ''}
     ${D.me && D.me.owner && !isSharedDev() ? `<div class="set-row" style="display:block"><span>共用タブレット</span><div id="shared-set"><p class="k">読み込んでいます…</p></div></div>` : ''}
-    ${D.me && D.me.owner ? `<div class="set-row" style="display:block"><span>お使いのレジ・会計ソフト<br><span class="k">選んだ道具に合わせて、売上の取り込みと税理士さん・会計ソフトへの書き出しの手順を表示します。選ばなくても使えます</span></span>${toolsBox('set-tools')}<label class="k" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="set-nudge"${D.toolsNudge !== false ? ' checked' : ''}>毎月3日に、先月の売上の取り込みと税理士さんに渡すまとめをお知らせする(月に1回)</label></div>` : ''}
+    ${D.me && D.me.owner ? `<div class="set-row" style="display:block"><span>お使いのレジ・会計ソフト<br><span class="k">選んだ道具に合わせて、売上の取り込みと税理士・会計ソフトへの書き出しの手順を表示します。選ばなくても使えます</span></span>${toolsBox('set-tools')}<label class="k" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="set-nudge"${D.toolsNudge !== false ? ' checked' : ''}>毎月3日に、先月の売上の取り込みと税理士に渡すまとめをお知らせする(月に1回)</label></div>` : ''}
     ${D.me && D.me.owner && (D.jobList || []).length ? `<div class="set-row" style="display:block"><span>利用する業務<br><span class="k">選択した業務の画面が、メニューの上位に表示されます。撮影・取り込み一覧・原価・食品表示・衛生・帳簿は常に表示されます。その他の画面は「その他の機能」から開けます</span></span><div class="seg" id="jobs" style="flex-wrap:wrap;margin-top:8px">${D.jobList.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${jobsNow().includes(k)}">${l}</button>`).join('')}</div></div>` : ''}
     ${D.me && D.me.owner && CF ? `<div class="set-row" style="display:block"><span>店舗のデータを書き出す<br><span class="k">店舗の記録をすべて、いつでも書き出せます(解約時も同様です)。表ごとのCSVはExcelで開けます。店主のみ利用できます</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" type="button" id="exp-all">すべて書き出す</button></div><div id="exp-list" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div></div>` : ''}
     ${D.me && D.me.owner && (D.hideable || []).length ? `<div class="set-row" style="display:block"><span>お店で使わない画面<br><span class="k">お店全体で使わない画面を非表示にすると、全員のメニューに表示されなくなります。データは削除されず、いつでも再表示できます。メンバーごとの表示は「メンバー」で設定します</span></span><div class="seg" id="hide-tabs" style="flex-wrap:wrap;margin-top:8px">${D.hideable.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${!(D.hidden || []).includes(k)}">${l}</button>`).join('')}</div></div>` : ''}
