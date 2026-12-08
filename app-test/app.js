@@ -59,6 +59,7 @@ let SH_ACTOR = '', SH_ACT_AT = 0, SH_ELEV = null;
 const SH_ACT_IDLE = 3 * 60e3, SH_WRITE = /^(app_set|app_chat|liff_upload|app_sort_act)$/;
 const isSharedDev = () => !!(D && D.me && D.me.shared);
 async function api(body) {
+  if (isSharedDev() && body && body.kind === 'app_train' && SH_ACTOR) body = Object.assign({}, body, { actor: SH_ACTOR });
   if (body && body.kind === 'app_set' && body.sortSec == null && !$('sort-ov')) body = Object.assign({}, body, { sortSec: editTimeTake() });
   if (isSharedDev() && body && SH_WRITE.test(body.kind || '')) {
     if (!SH_ACTOR || Date.now() - SH_ACT_AT > SH_ACT_IDLE) { const a = await pickActor(); if (!a) return { ok: false, error: '記録する方のお名前を選択してください' }; }
@@ -660,7 +661,7 @@ const perm = k => !D || !D.me || !D.me.perms || !!D.me.perms[k];
 const SH = k => !!(D && (D.shelved || []).includes(k));
 // 見せる画面(12/8): メンバーごとに決める。null はすべて。ホーム・設定はいつも出す。取り込み一覧は撮影と一緒
 const VIEW = () => D && D.me && Array.isArray(D.me.view) ? D.me.view : null;
-const VIEW_TAB = { stock: 'stock', mat: 'mat', today: '', set: '', home: '', more: '', shot: 'cam', sort: 'cam' };
+const VIEW_TAB = { train: 'howto', stock: 'stock', mat: 'mat', today: '', set: '', home: '', more: '', shot: 'cam', sort: 'cam' };
 const vOff = k => { const v = VIEW(); if (!v) return false; const x = k in VIEW_TAB ? VIEW_TAB[k] : k; return !!x && !v.includes(x); };
 // プランで使える機能(全プラン共通のものは常に true)
 const PL = f => !D || !D.plan || (D.plan.feats || []).includes(f);
@@ -764,7 +765,7 @@ function drawMembers(ms, plan, count) {
   box.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => { if (confirmOnce('mem' + b.dataset.remove, `もう一度押すと、${b.dataset.n}さんを削除します`)) act(+b.dataset.remove, 'remove'); });
 }
 // パンくず(パソコン): ホーム › 原価 › 栗万十
-const TABNAME = { today: 'ホーム', cost: '原価', label: '食品表示', mat: '材料', book: '帳簿', hyg: '衛生記録', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', set: '設定', cal: '予定', howto: '作り方' };
+const TABNAME = { train: 'スタッフ教育', today: 'ホーム', cost: '原価', label: '食品表示', mat: '材料', book: '帳簿', hyg: '衛生記録', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', set: '設定', cal: '予定', howto: '作り方' };
 function setCrumb(parts) {
   const c = $('crumb'); if (!c) return;
   if (cur === 'today' && !parts) { c.hidden = true; return; }
@@ -884,6 +885,7 @@ function renderHero(q) {
 }
 // ---------- きょう: アイコンの並び ----------
 const IC = {
+  train: '<path d="M3 9.5 12 5l9 4.5-9 4.5z"/><path d="M7 11.5V16c1.4 1.3 3.1 2 5 2s3.6-.7 5-2v-4.5"/><path d="M21 9.5V15"/>',
   howto: '<path d="M9 6.5h11M9 12h11M9 17.5h7"/><circle cx="4.5" cy="6.5" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="4.5" cy="17.5" r="1.6"/>',
   cam: '<path d="M3.5 8.5h3.3l1.7-2.5h7l1.7 2.5h3.3v10.5h-17z"/><circle cx="12" cy="13.4" r="3.4"/>',
   cost: '<circle cx="12" cy="12" r="8.5"/><path d="M9 7.5l3 4.2 3-4.2M12 11.7V17M9.3 13.3h5.4M9.3 15.5h5.4"/>',
@@ -912,8 +914,8 @@ const JOB_TABS = { ws: ['ws', 'ct'], stock: ['stock'], cal: ['cal'], sales: ['sa
 function jobSignals() { const s = []; if (D && D.ws && Object.keys(D.ws).length) s.push('ws'); if (D && ((D.stock || {}).items || []).length) s.push('stock'); if (D && (D.events || []).length) s.push('cal'); return s; }
 function jobsNow() { return D && Array.isArray(D.jobs) ? D.jobs : jobSignals(); }
 function frontKeys() {
-  if (VIEW()) return ['cam', 'sort'].concat(VIEW());
-  if (noMoney()) return ['cam', 'sort', 'hyg', 'howto'];
+  if (VIEW()) return ['cam', 'sort'].concat(VIEW(), VIEW().includes('howto') && PL('training') ? ['train'] : []);
+  if (noMoney()) return ['cam', 'sort', 'hyg', 'howto'].concat(PL('training') ? ['train'] : []);
   const f = ['cam', 'sort', 'cost', 'label', 'hyg', 'book'];
   if (orderOn()) f.push('order');   // 発注書(オプション)を使うお店は、前に出す
   jobsNow().forEach(j => (JOB_TABS[j] || []).forEach(k => f.includes(k) || f.push(k)));
@@ -922,7 +924,7 @@ function frontKeys() {
 function renderMenu(q) {
   const low = ((D.stock || {}).items || []).filter(x => x.low).length, up = unpaid().length;
   const items0 = [
-    ['cam', '撮影', openCamera, 0, 'p'], ...(CF ? [['sort', '取り込み一覧', sortOpen, (SORT || []).filter(x => x.state === '聞く' || x.state === '確かめ').length, (SORT || []).filter(x => x.state === '聞く').length]] : []), ['cost', '原価', () => show('cost')], ['label', sellFace() ? 'アレルゲン' : '食品表示', () => show('label')], ['howto', '作り方', () => show('howto')], ['mat', '材料', () => { matF = 'all'; show('mat'); }],
+    ['cam', '撮影', openCamera, 0, 'p'], ...(CF ? [['sort', '取り込み一覧', sortOpen, (SORT || []).filter(x => x.state === '聞く' || x.state === '確かめ').length, (SORT || []).filter(x => x.state === '聞く').length]] : []), ['cost', '原価', () => show('cost')], ['label', sellFace() ? 'アレルゲン' : '食品表示', () => show('label')], ['howto', '作り方', () => show('howto')], ...(PL('training') ? [['train', 'スタッフ教育', () => show('train')]] : []), ['mat', '材料', () => { matF = 'all'; show('mat'); }],
     ...(SH('stock') ? [] : [['stock', '在庫', () => { matF = 'low'; show('mat'); }, low]]), ['hyg', '衛生', () => show('hyg'), hygMissing().length, hygMissing().length], ['book', '帳簿', () => show('book'), up], ['ws', '卸', () => show('ws')], ...(orderOn() ? [['order', '発注書', () => openOrder(), ((D.order || {}).sups || []).reduce((a, x) => a + (x.lowN || 0), 0)]] : []), ['ct', '仕入先・卸先', () => show('ct')], ...(evOn() ? [['ev', '出店', () => show('ev'), evWarns().length, evWarns().filter(d => d.warn === 'out').length]] : []), ...(SH('post') ? [] : [['post', '発信', () => show('post')]]), ['sales', '商品分析', () => show('sales')], ...(SH('cal') ? [] : [['cal', '予定', () => show('cal'), (D.events || []).filter(e => dayDiff(e.date) === 0).length]])];
   // 前に出すのは、よく使う入口だけ。ほかは「その他の機能」にしまう(消さない)。スタッフは4つ
   const F = new Set(frontKeys()), vis = x => !(tabLocked(x[0]) || SH(x[0]) || vOff(x[0]));
@@ -948,7 +950,7 @@ function renderMenu(q) {
     p.querySelectorAll('[data-sub]').forEach(x => x.onclick = () => { pgPick[t] = x.dataset.sub; store.set('pg:' + t, pgPick[t]); p.remove(); it[2](); });
   });
   // パソコンの広い画面では、同じメニューを左に縦に並べる
-  const TAB = { cost: 'cost', howto: 'howto', label: 'label', mat: 'mat', hyg: 'hyg', book: 'book', ws: 'ws', ct: 'ct', post: 'post', sales: 'sales', cal: 'cal', ev: 'ev' };
+  const TAB = { train: 'train', cost: 'cost', howto: 'howto', label: 'label', mat: 'mat', hyg: 'hyg', book: 'book', ws: 'ws', ct: 'ct', post: 'post', sales: 'sales', cal: 'cal', ev: 'ev' };
   const all = [['home', 'ホーム', () => show('today'), 0, 0, 'today']].concat(items.map(x => [x[0], x[1], x[2], x[3] || 0, x[4] || 0, TAB[x[0]] || '']), [['set', '設定', () => show('set'), 0, 0, 'set']]);
   const side = $('side');
   side.innerHTML = `<div class="sname"><i></i>${esc(D.shop)}<small>${esc($('date').textContent)}</small></div>` + all.map(([k, l, , b, w, t], i) => tabLocked(k) || SH(k) || vOff(k) ? '' : `<button type="button" data-i="${i}" data-tab="${t}" class="${w === 'p' ? 'p' : k === 'more' ? 'more' : ''}" style="--c:var(--c-${k})"${t && t === cur ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>${l}${b ? `<span class="badge">${b}</span>` : ''}</button>`+(PAGE_GROUPS[t] && t !== 'today' ? `<div class="sside" data-for="${t}"${t === cur ? '' : ' hidden'}>${(pgLive[t] || PAGE_GROUPS[t].map(g => g[0])).map(n => `<button type="button" data-sside="${esc(n)}" data-st="${t}"${pgPick[t] === n && t === cur ? ' aria-current="true"' : ''}>${esc(n)}</button>`).join('')}</div>` : '')).join('');
@@ -965,64 +967,131 @@ function bindStepImgs(box) {
     if (r.ok) { IMG_CACHE[id] = `data:${r.type};base64,${r.data}`; im.src = IMG_CACHE[id]; } else im.alt = '写真を表示できませんでした';
   });
 }
-// ---------- トレーニング(プロ・11/29): 作り方を手順書に、理解度テスト、習熟度の記録(手順書を確認 → テスト合格 → 単独作業の承認) ----------
-let TR = null, trBusy = false, trQuiz = null, trLoading = false;
+// ---------- スタッフ教育(プロ・11/29、12/8 作り直し): 作り方とは別の画面。手順書の確認 → 理解度テスト → 単独作業の承認 ----------
+// 表示は「済」「未」だけ。店主はスタッフごとの習熟度、スタッフは次の対象と次に行う操作を1つだけ表示する。LINEの通知はしない
+let TR = null, trBusy = false, trQuiz = null, trLoading = false, trPerson = null;
 const TR_HK = '衛生とアレルゲン';
 async function trLoad(quiet) {
   if (!PL('training')) { TR = null; return; }
   trLoading = true; let r; try { r = await api({ kind: 'app_train', op: 'view' }).catch(() => null); } finally { trLoading = false; }
   TR = r && r.ok ? r : { error: (r && r.error) || '読み込めませんでした' };
-  if (!quiet) renderHowto();
+  if (!quiet) renderTrain();
 }
-// 習熟状況の印: 手順書を確認 ✓ → テスト合格 → 単独作業の承認(✓が3つ)
-function trMark(s) { s = s || {}; const c = (on, t) => `<span class="trk${on ? ' on' : ''}" title="${t}${on ? '' : '(未)'}">✓</span>`; return `<span class="trks">${c(s.read || s.pass || s.ok, '手順書を確認')}${c(s.pass || s.ok, 'テスト合格')}${c(s.ok, '単独作業を承認')}</span>`; }
-function trBoxHtml() {
-  if (!PL('training')) return `<div class="card" style="grid-column:1/-1"><b>トレーニング</b> <span class="pill gray">プロプラン</span><p class="k" style="margin:6px 0 0">プロプランでは、作り方を新人向けの作業手順書として使い、理解度テスト(作り方・アレルゲン・衛生)と、スタッフごとの習熟度の記録(手順書を確認 → テスト合格 → 単独作業の承認)を管理できます。</p></div>`;
-  if (!TR) return '<div class="card" style="grid-column:1/-1"><p class="k" style="margin:0">トレーニングを読み込んでいます…</p></div>';
-  if (TR.error) return `<div class="card" style="grid-column:1/-1"><p class="k" style="margin:0">${esc(TR.error)}</p></div>`;
-  const cols = [TR_HK].concat(TR.products.map(p => p.name)), my = TR.st[TR.me] || {};
-  const done = cols.filter(c => (my[c] || {}).pass || (my[c] || {}).ok).length;
-  const table = TR.all ? `<div class="scroll" style="margin-top:10px"><table class="tr-tbl"><tr><th>メンバー</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${TR.people.map(p => `<tr><th>${esc(p.name)}${p.nameOnly ? ' <span class="k">名前のみ</span>' : ''}</th>${cols.map(c => { const s = (TR.st[p.name] || {})[c] || {}; return `<td>${trMark(s)}${TR.all ? `<div><button class="btn ghost sm" type="button" data-trok="${esc(p.name)}" data-t="${esc(c)}" data-on="${s.ok ? 0 : 1}">${s.ok ? '承認を取り消す' : '承認'}</button></div>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>
-    <p class="k" style="margin:8px 0 0">✓は左から「手順書を確認」「テスト合格」「単独作業を承認」です。単独作業の承認は、一人で作業できると店主が認めた記録です。テストの合格は本人の回答で自動記録されます。名前だけ登録の方はテストを受けられないため、店主が単独作業を承認します。</p>` : '';
-  return `<div class="card" style="grid-column:1/-1"><div class="row"><span><b>トレーニング</b> <span class="k">${esc(TR.me)}さんの習熟状況 ${done}/${cols.length}</span></span></div>
-    <p class="k" style="margin:6px 0 8px">商品を開くと、作り方を作業手順書として確認し、理解度テストを受けられます。テストは店舗のレシピ・材料の表示・衛生記録の設定から作成します(5問・8割以上で合格)。</p>
-    <div class="ask"><button class="btn sm" type="button" id="tr-hyg">衛生とアレルゲンの理解度テスト</button><span class="k">${trMark(my[TR_HK])}</span></div>${table}</div>`;
+const trTargets = () => [TR_HK].concat((TR.products || []).map(p => p.name));
+const trSt = (who, t) => ((TR.st[who] || {})[t]) || {};
+// 3段階: 手順書の確認(衛生とアレルゲンは手順書なし) → 理解度テスト → 単独作業の承認
+const trStep = (who, t) => { const s = trSt(who, t); return { read: t === TR_HK || !!(s.read || s.pass || s.ok), pass: !!(s.pass || s.ok), ok: !!s.ok, score: s.score || '' }; };
+const trNext = who => trTargets().find(t => !trStep(who, t).ok) || '';
+const yn = v => v ? '<span class="tr-y">済</span>' : '<span class="tr-n">未</span>';
+function trStepsHtml(who, t) {
+  const st = trStep(who, t), cur = !st.read ? 0 : !st.pass ? 1 : !st.ok ? 2 : 3;
+  const box = (n, l, v) => `<div class="tr-step${v ? ' done' : n === cur ? ' now' : ''}"><b>${n + 1}</b>${l}<span>${v ? '済' : '未'}</span></div>`;
+  return `<div class="tr-steps">${t === TR_HK ? '' : box(0, '手順書の確認', st.read)}${box(1, '理解度テスト', st.pass)}${box(2, '単独作業の承認', st.ok)}</div>`;
+}
+function trActionHtml(t) {
+  const st = trStep(TR.me, t);
+  if (!st.read) return `<button class="btn" type="button" data-trread="${esc(t)}">手順書を確認する</button>`;
+  if (!st.pass) return `<button class="btn" type="button" data-trq="${esc(t)}">理解度テストを受ける(5問)</button>`;
+  if (!st.ok) return `<p class="k" style="margin:4px 0 0">理解度テストは合格です。店主の承認をお待ちください。</p>`;
+  return '';
+}
+function renderTrain() {
+  const box = $('train-box'); if (!box) return;
+  if (!PL('training')) { box.innerHTML = `<div class="card"><b>スタッフ教育</b> <span class="pill gray">プロプラン</span><p class="k" style="margin:6px 0 0">作り方を作業手順書として使い、理解度テストと単独作業の承認で、スタッフごとの習熟度を記録します。プロプランでご利用いただけます。</p></div>`; return; }
+  if (trQuiz) { trDraw(); return; }
+  // 共用タブレット: 受験者を選んでから表示する
+  if (isSharedDev() && !(SH_ACTOR && Date.now() - SH_ACT_AT <= SH_ACT_IDLE)) {
+    box.innerHTML = `<div class="card"><b style="font-size:18px">受験者を選択してください</b><div class="tr-names">${((D.me && D.me.names) || []).map(n => `<button type="button" class="btn ghost" data-tract="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`;
+    box.querySelectorAll('[data-tract]').forEach(b => b.onclick = () => { SH_ACTOR = b.dataset.tract; SH_ACT_AT = Date.now(); renderShared(); TR = null; trLoad(); });
+    return;
+  }
+  if (!TR) { box.innerHTML = '<div class="card"><p class="k" style="margin:0">読み込んでいます…</p></div>'; if (!trLoading) trLoad(); return; }
+  if (TR.error) { box.innerHTML = `<div class="card"><p class="k" style="margin:0">${esc(TR.error)}</p></div>`; return; }
+  const T = trTargets(), N = T.length;
+  if (TR.all && trPerson) { trPersonDraw(box); return; }
+  if (TR.all) {
+    const hkPass = TR.people.filter(p => trStep(p.name, TR_HK).pass).length;
+    box.innerHTML = `<div class="card"><b style="font-size:18px">スタッフの習熟度</b><p class="k" style="margin:4px 0 0">単独作業の承認が済んだ商品の数です。押すと、商品ごとの状況と承認の操作を表示します。</p></div>
+      ${TR.people.map(p => { const n = T.filter(t => trStep(p.name, t).ok).length, nx = trNext(p.name), wait = T.filter(t => { const x = trStep(p.name, t); return x.pass && !x.ok; }).length;
+        return `<div class="card tr-person" role="button" tabindex="0" data-trp="${esc(p.name)}"><span class="tr-av">${esc(p.name.slice(0, 1))}</span><div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.nameOnly ? ' <span class="k">名前のみ登録</span>' : ''}<div class="tr-bar"><i style="width:${Math.round(n / N * 100)}%"></i></div><span class="k">単独作業 済 ${n}/${N}${nx ? ` ・ 次の対象 ${esc(nx)}` : ''}</span>${wait ? `<div><span class="pill warn">承認待ち ${wait}</span></div>` : ''}</div></div>`; }).join('')}
+      <div class="card"><div class="row"><span><b>${TR_HK}の理解度テスト</b> <span class="k">合格 ${hkPass}/${TR.people.length}名</span></span>${trStep(TR.me, TR_HK).pass ? '' : `<button class="btn sm" type="button" data-trq="${TR_HK}" style="white-space:nowrap">受ける</button>`}</div></div>`;
+    box.querySelectorAll('[data-trp]').forEach(c => { const go = () => { trPerson = c.dataset.trp; renderTrain(); window.scrollTo(0, 0); }; c.onclick = go; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+    trBindAct(box); return;
+  }
+  // スタッフ: 次の対象と、次に行う操作を1つだけ
+  const nx = trNext(TR.me);
+  box.innerHTML = `${isSharedDev() ? `<div class="card"><div class="row"><span>受験者: <b>${esc(TR.me)}</b></span><button class="btn ghost sm" type="button" id="tr-chg">変更</button></div></div>` : ''}
+    <div class="card"><b style="font-size:18px">${esc(TR.me)}さんの習熟度</b><p class="k" style="margin:4px 0 0">単独作業 済 ${T.filter(t => trStep(TR.me, t).ok).length}/${N}</p></div>
+    ${nx ? `<div class="card"><span class="k">次の対象</span><div style="font-size:18px;font-weight:700;margin:2px 0 8px">${esc(nx)}</div>${trStepsHtml(TR.me, nx)}${trActionHtml(nx)}</div>` : '<div class="card"><p style="margin:0">すべての対象で、単独作業の承認が済んでいます。</p></div>'}
+    <div class="card">${T.map(t => { const st = trStep(TR.me, t); return `<div class="row tr-row"><span>${esc(t)}</span><span>${!st.ok && st.pass ? '<span class="k">承認待ち</span> ' : ''}${yn(st.ok)}${!st.ok && t !== nx ? ` <button class="btn ghost sm" type="button" data-trgo="${esc(t)}">開く</button>` : ''}</span></div>`; }).join('')}</div>`;
+  if ($('tr-chg')) $('tr-chg').onclick = () => { SH_ACTOR = ''; TR = null; renderShared(); renderTrain(); };
+  box.querySelectorAll('[data-trgo]').forEach(b => b.onclick = () => trOneDraw(b.dataset.trgo));
+  trBindAct(box);
+}
+// 1つの対象の詳細(スタッフ)
+function trOneDraw(t) {
+  const box = $('train-box');
+  box.innerHTML = `<div class="card"><div class="row"><button class="btn ghost sm" type="button" id="tr-back">← 戻る</button><b style="font-size:18px">${esc(t)}</b><span></span></div>${trStepsHtml(TR.me, t)}${trActionHtml(t)}</div>`;
+  $('tr-back').onclick = () => renderTrain(); trBindAct(box); window.scrollTo(0, 0);
+}
+// 店主: 1人の詳細(対象ごとに 手順書・テスト・承認 の済/未と、承認の操作)
+function trPersonDraw(box) {
+  const who = trPerson, T = trTargets(), me = who === TR.me;
+  box.innerHTML = `<div class="card"><div class="row"><button class="btn ghost sm" type="button" id="tr-back">← 一覧に戻る</button><b style="font-size:18px">${esc(who)}</b><span></span></div>
+    ${T.map(t => { const st = trStep(who, t); return `<div class="tr-row"><div class="row"><b>${esc(t)}</b><span>${st.ok ? `<button class="btn ghost sm" type="button" data-trok="${esc(who)}" data-t="${esc(t)}" data-on="0">取り消す</button>` : `<button class="btn sm${st.pass ? '' : ' ghost'}" type="button" data-trok="${esc(who)}" data-t="${esc(t)}" data-on="1">承認する</button>`}</span></div>
+      <div class="k">${t === TR_HK ? '' : `手順書 ${yn(st.read)}　`}テスト ${yn(st.pass)}${st.score ? `(${esc(st.score)})` : ''}　承認 ${yn(st.ok)}${me && !st.pass ? `　<button class="btn ghost sm" type="button" data-trq="${esc(t)}">テストを受ける</button>` : ''}</div></div>`; }).join('')}
+    <p class="k" style="margin:10px 0 0">単独作業の承認は、一人で作業できると判断したときに行います。理解度テストに合格していなくても承認できます(名前のみ登録の方など)。</p></div>`;
+  $('tr-back').onclick = () => { trPerson = null; renderTrain(); };
+  trBindAct(box);
+}
+function trBindAct(box) {
+  box.querySelectorAll('[data-trq]').forEach(b => b.onclick = () => trStart(b.dataset.trq));
+  box.querySelectorAll('[data-trread]').forEach(b => b.onclick = () => { howtoSel = b.dataset.trread; show('howto'); });
+  box.querySelectorAll('[data-trok]').forEach(b => b.onclick = () => trAct({ op: b.dataset.on === '1' ? 'ok' : 'unok', person: b.dataset.trok, target: b.dataset.t }));
 }
 function trProdHtml(p) {
   if (!PL('training') || !TR || TR.error) return '';
-  const s = (TR.st[TR.me] || {})[p.name] || {};
-  return `<div class="ask" style="margin-top:12px;flex-wrap:wrap">${s.read ? `<span class="pill gray">手順書を確認済み(${esc(s.read)})</span>` : `<button class="btn ghost sm" type="button" id="tr-read">手順書を確認しました</button>`}<button class="btn sm" type="button" id="tr-q">理解度テストを受ける</button>${s.pass ? `<span class="pill">合格 ${esc(s.score || '')}</span>` : ''}${s.ok ? '<span class="pill">✓ 単独作業を承認済み</span>' : ''}</div>`;
+  const st = trStep(TR.me, p.name);
+  return `<div class="tr-prod"><b>スタッフ教育</b><div class="ask" style="margin-top:6px;flex-wrap:wrap">${st.read ? '<span class="k">手順書の確認 済</span>' : `<button class="btn ghost sm" type="button" id="tr-read">手順書を確認しました</button>`}${st.pass ? '<span class="k">理解度テスト 済</span>' : `<button class="btn ghost sm" type="button" id="tr-q">理解度テストを受ける</button>`}</div></div>`;
 }
 async function trAct(body, after) {
   if (trBusy) return; trBusy = true;
-  try { const r = await api(Object.assign({ kind: 'app_train' }, body)); if (!r || !r.ok) { chat((r && r.error) || 'できませんでした'); return; } TR = r; if (after) after(r); else renderHowto(); }
+  try { const r = await api(Object.assign({ kind: 'app_train' }, body)); if (!r || !r.ok) { chat((r && r.error) || '処理できませんでした'); return; } TR = r; if (after) after(r); else { renderTrain(); if (cur === 'howto') renderHowto(); } }
   finally { trBusy = false; }
 }
 async function trStart(target) {
   if (trBusy) return; trBusy = true;
   let r; try { r = await api({ kind: 'app_train', op: 'quiz', target }); } finally { trBusy = false; }
   if (!r || !r.ok) { chat((r && r.error) || 'テストを作成できませんでした'); return; }
-  trQuiz = { id: r.id, target: r.target, qs: r.qs, picks: r.qs.map(() => null), result: null }; trDraw();
+  trQuiz = { id: r.id, target: r.target, qs: r.qs, picks: r.qs.map(() => null), idx: 0, result: null };
+  if (cur !== 'train') show('train'); else trDraw();
 }
+// 理解度テスト: 1問ずつ大きく表示。最後の問題に答えると採点し、正解と解説を表示する
 function trDraw() {
-  const box = $('howto-box'), Q = trQuiz; if (!box || !Q) return;
-  const R = Q.result;
-  box.innerHTML = `<div class="card" style="grid-column:1/-1">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="trq-back">← 戻る</button><b style="font-size:18px">理解度テスト: ${esc(Q.target)}</b>${R ? `<span class="pill ${R.pass ? '' : 'warn'}">${R.pass ? '合格' : '不合格'} ${R.n}/${R.total}</span>` : `<span class="k">${Q.qs.length}問</span>`}</div>
-    ${Q.qs.map((q, i) => { const rr = R && R.res[i]; return `<div class="trq${rr ? (rr.ok ? ' ok' : ' ng') : ''}"><p><b>問${i + 1}</b> ${esc(q.q)}</p><div class="trc">${q.choices.map((c, j) => `<button type="button" data-qi="${i}" data-c="${j}" aria-pressed="${Q.picks[i] === j}"${R ? ' disabled' : ''} class="${R && j === rr.a ? 'right' : ''}">${esc(c)}</button>`).join('')}</div>${rr ? `<p class="k" style="margin:6px 0 0">${rr.ok ? '正解' : '不正解'}: ${esc(rr.why)}</p>` : ''}</div>`; }).join('')}
-    <div class="ask" style="margin-top:12px">${R ? `<button class="btn" type="button" id="trq-again">もう一度受ける</button>` : `<button class="btn" type="button" id="trq-go">回答する</button>`}</div></div>`;
-  $('trq-back').onclick = () => { trQuiz = null; renderHowto(); };
-  box.querySelectorAll('[data-qi]').forEach(b => b.onclick = () => { Q.picks[+b.dataset.qi] = +b.dataset.c; trDraw(); });
-  if ($('trq-go')) $('trq-go').onclick = () => {
-    if (Q.picks.some(x => x == null)) { toast('すべての問題に回答してください'); return; }
-    trAct({ op: 'answer', id: Q.id, picks: Q.picks }, r => { Q.result = r.result; trDraw(); toast(r.result.pass ? '合格しました' : '不合格です。解説を確認して、もう一度受けてください', r.result.pass ? 'ok' : 'ng'); });
-  };
-  if ($('trq-again')) $('trq-again').onclick = () => trStart(Q.target);
+  const box = $('train-box'), Q = trQuiz; if (!box || !Q) return;
+  const R = Q.result, n = Q.qs.length;
+  if (R) {
+    box.innerHTML = `<div class="card"><b style="font-size:18px">理解度テスト ${esc(Q.target)}</b><p style="font-size:22px;font-weight:700;margin:8px 0">${R.pass ? '合格' : '不合格'} ${R.n}/${R.total}問</p><p class="k" style="margin:0 0 8px">${R.pass ? (TR && TR.all ? '' : '店主の承認をお待ちください。') : '正答率8割以上で合格です。解説を確認して、もう一度受けてください。'}</p>
+      ${Q.qs.map((q, i) => { const rr = R.res[i]; return `<div class="trq ${rr.ok ? 'ok' : 'ng'}"><p><b>問${i + 1}</b> ${esc(q.q)}</p><p class="k" style="margin:4px 0 0"><b>${rr.ok ? '正解' : '不正解'}</b>　正解：${esc(q.choices[rr.a])}<br>${esc(rr.why)}</p></div>`; }).join('')}
+      <div class="ask" style="margin-top:12px">${R.pass ? '' : '<button class="btn" type="button" id="trq-again">もう一度受ける</button>'}<button class="btn ghost" type="button" id="trq-back">戻る</button></div></div>`;
+    $('trq-back').onclick = () => { trQuiz = null; renderTrain(); };
+    if ($('trq-again')) $('trq-again').onclick = () => trStart(Q.target);
+    window.scrollTo(0, 0); return;
+  }
+  const q = Q.qs[Q.idx];
+  box.innerHTML = `<div class="card"><div class="row"><span><b>理解度テスト ${esc(Q.target)}</b></span><span class="k">${Q.idx + 1}/${n}問</span></div>
+    <div class="tr-prog">${Q.qs.map((_, i) => `<i class="${i <= Q.idx ? 'on' : ''}"></i>`).join('')}</div>
+    <p style="font-size:19px;font-weight:700;margin:10px 0 12px">${esc(q.q)}</p>
+    <div class="tr-ans">${q.choices.map((c, j) => `<button type="button" data-c="${j}" aria-pressed="${Q.picks[Q.idx] === j}">${esc(c)}</button>`).join('')}</div>
+    <div class="ask" style="margin-top:12px">${Q.idx ? '<button class="btn ghost" type="button" id="trq-prev">前の問題</button>' : ''}<button class="btn ghost" type="button" id="trq-stop">中止する</button></div></div>`;
+  box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+    Q.picks[Q.idx] = +b.dataset.c;
+    if (Q.idx < n - 1) { Q.idx++; trDraw(); return; }
+    trAct({ op: 'answer', id: Q.id, picks: Q.picks }, r => { Q.result = r.result; trDraw(); });
+  });
+  if ($('trq-prev')) $('trq-prev').onclick = () => { Q.idx--; trDraw(); };
+  $('trq-stop').onclick = () => { trQuiz = null; renderTrain(); };
   window.scrollTo(0, 0);
-}
-function trBind(box) {
-  if ($('tr-hyg')) $('tr-hyg').onclick = () => trStart(TR_HK);
-  box.querySelectorAll('[data-trok]').forEach(b => b.onclick = () => trAct({ op: b.dataset.on === '1' ? 'ok' : 'unok', person: b.dataset.trok, target: b.dataset.t }));
 }
 // ---------- 衛生の教育記録(全プラン・11/29): 保健所の手引書にある「従業員の教育」を、日付・テーマ・受けた人で残す ----------
 let EDU = null;
@@ -1057,20 +1126,18 @@ function renderHowto() {
   const box = $('howto-box'); if (!box) return;
   const ps = D.products.filter(p => p.kind !== 'part');
   if (!ps.length) { box.innerHTML = emptyBox('cam', 'レシピが登録されていません', 'レシピを撮影すると、ここに作り方が表示されます。', ['レシピを撮影', 'cam']); return; }
-  if (trQuiz) { trDraw(); return; }
-  if (PL('training') && !TR && !trLoading) trLoad();
+  if (PL('training') && !TR && !trLoading) trLoad(true);
   const sel = ps.find(p => p.name === howtoSel);
   if (!sel) {
-    box.innerHTML = trBoxHtml() + ps.map(p => `<div class="card prod" role="button" tabindex="0" data-howto="${esc(p.name)}"><div class="hd">${avatar(p.name)}<span class="nm">${esc(p.name)}</span><span class="k">${(p.steps || []).length ? p.steps.length + '手順' + ((p.simgs || []).filter(Boolean).length ? '・写真' + p.simgs.filter(Boolean).length : '') : '手順未登録'}</span></div></div>`).join('');
+    box.innerHTML = ps.map(p => `<div class="card prod" role="button" tabindex="0" data-howto="${esc(p.name)}"><div class="hd">${avatar(p.name)}<span class="nm">${esc(p.name)}</span><span class="k">${(p.steps || []).length ? p.steps.length + '手順' + ((p.simgs || []).filter(Boolean).length ? '・写真' + p.simgs.filter(Boolean).length : '') : '手順未登録'}</span></div></div>`).join('');
     box.querySelectorAll('[data-howto]').forEach(c => { const go = () => { howtoSel = c.dataset.howto; renderHowto(); window.scrollTo(0, 0); }; c.onclick = go; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
-    trBind(box);
     return;
   }
   const p = sel, canCost = !noMoney() && p.batch_cost != null;
   box.innerHTML = `<div class="card" style="grid-column:1/-1">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="howto-back">← 一覧に戻る</button><b style="font-size:18px">${esc(p.name)}</b><button class="btn" type="button" id="howto-cook" style="margin-left:auto">作る(厨房向けの表示)</button></div>${trProdHtml(p)}
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="howto-back">← 一覧に戻る</button><b style="font-size:18px">${esc(p.name)}</b><button class="btn" type="button" id="howto-cook" style="margin-left:auto">作る(厨房向けの表示)</button></div>
     <div class="set" style="margin-top:12px"><span class="k">仕込み量</span><input id="hq" inputmode="numeric" placeholder="例 60"><span class="k">${U}分</span><button class="btn ghost" type="button" id="hq-go">分量を計算</button></div><div id="hq-out"></div>
-    ${(p.steps || []).length ? `<ol class="steps" style="margin-top:12px">${p.steps.map((st, si) => `<li>${esc(st)}${(p.simgs || [])[si] ? `<div><img class="stimg" data-img="${esc(p.simgs[si])}" alt="手順${si + 1}の写真"></div>` : ''}</li>`).join('')}</ol>` : '<p class="k" style="margin-top:12px">手順は登録されていません。' + (noMoney() ? '店主にご相談ください。' : '「原価」の商品画面から登録できます。') + '</p>'}
+    ${(p.steps || []).length ? `<ol class="steps" style="margin-top:12px">${p.steps.map((st, si) => `<li>${esc(st)}${(p.simgs || [])[si] ? `<div><img class="stimg" data-img="${esc(p.simgs[si])}" alt="手順${si + 1}の写真"></div>` : ''}</li>`).join('')}</ol>` : '<p class="k" style="margin-top:12px">手順は登録されていません。' + (noMoney() ? '店主にご相談ください。' : '「原価」の商品画面から登録できます。') + '</p>'}${trProdHtml(p)}
   </div>`;
   $('howto-back').onclick = () => { howtoSel = null; renderHowto(); };
   $('howto-cook').onclick = () => cookOpen(p.name);
@@ -3611,10 +3678,10 @@ function renderAllInner() {
 }
 
 // ---------- タブ ----------
-const tabs = ['today', 'hyg', 'sales', 'cost', 'howto', 'label', 'mat', 'book', 'ws', 'ev', 'ct', 'post', 'cal', 'set'];
+const tabs = ['today', 'hyg', 'sales', 'cost', 'howto', 'train', 'label', 'mat', 'book', 'ws', 'ev', 'ct', 'post', 'cal', 'set'];
 let cur = 'today';
 // ---------- この画面についてご意見を送る(迷った所を集めて、画面を直す) ----------
-const SCREEN_NAME = { today: 'ホーム', cost: '原価', label: '表示', howto: '作り方', mat: '材料', hyg: '衛生', book: '帳簿', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', cal: '予定', set: '設定' };
+const SCREEN_NAME = { train: 'スタッフ教育', today: 'ホーム', cost: '原価', label: '表示', howto: '作り方', mat: '材料', hyg: '衛生', book: '帳簿', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', cal: '予定', set: '設定' };
 function stuckBind() {
   const box = $('stuck'); if (!box || !CF || box.dataset.b) return; box.dataset.b = 1; box.hidden = false;
   const f = $('stuck-f'), b = $('stuck-b');
@@ -3641,7 +3708,8 @@ function show(t, quiet, keep) {
   if (t === 'mat') renderMat();
   if (t === 'book' && NP && !noMoney()) npLoad(npDate, true);
   if (t === 'hyg') eduLoad();
-  if (t === 'howto' && PL('training') && !trQuiz) trLoad();   // 撮った写真が候補に増えているかもしれないので、帳簿を開くたびに読み直す
+  if (t === 'howto' && PL('training') && !trQuiz) trLoad(true);
+  if (t === 'train') { if (PL('training') && !trQuiz) { trPerson = null; trLoad(); } renderTrain(); }   // 撮った写真が候補に増えているかもしれないので、帳簿を開くたびに読み直す
   if (t === 'label' && labelStale) renderLabel();
   tabs.forEach(x => { const el = $('t-' + x); el.hidden = x !== t; el.classList.remove('inR', 'inL'); });
   if (dir) { const el = $('t-' + t); void el.offsetWidth; el.classList.add(dir > 0 ? 'inR' : 'inL'); }
