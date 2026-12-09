@@ -55,7 +55,7 @@ function editTimeReset() { EDT.acc = 0; EDT.since = document.hidden ? 0 : Date.n
 function editTimeTake() { const now = Date.now(), sec = Math.min(300, Math.round((EDT.acc + (EDT.since ? now - EDT.since : 0)) / 1000)); editTimeReset(); return sec; }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (EDT.since) EDT.acc += Date.now() - EDT.since; EDT.since = 0; } else EDT.since = Date.now(); });
 // 12/8 共用タブレット: 記録する人(名前を押して選ぶ)と、お金の画面を開いている間の鍵。どちらも端末に残さない(画面を閉じると消える)
-let SH_ACTOR = '', SH_ACT_AT = 0, SH_ELEV = null;
+let SH_ACTOR = '', SH_ACT_AT = 0, SH_ELEV = null, SH_ADMIN = null, SH_ADMINS = [];   // SH_ADMIN: 12/9 管理者として開いている間の鍵
 const SH_ACT_IDLE = 3 * 60e3, SH_WRITE = /^(app_set|app_chat|liff_upload|app_sort_act)$/;
 const isSharedDev = () => !!(D && D.me && D.me.shared);
 async function api(body) {
@@ -68,6 +68,7 @@ async function api(body) {
   if (CF) {
     const h = { 'Content-Type': 'application/json', 'X-Shikomi': '1' }; if (idToken) h['X-Line-Token'] = idToken;
     if (SH_ELEV) h['X-Shared-Elev'] = SH_ELEV.tok;
+    if (SH_ADMIN) h['X-Shared-Admin'] = SH_ADMIN.tok;
     const r = await fetch('/api/app', { method: 'POST', credentials: 'same-origin', headers: h, body: JSON.stringify(Object.assign({ name: profileName }, body)) });
     return r.json();
   }
@@ -3301,21 +3302,30 @@ function pickActor() {
 // 上の帯: 共用タブレットであること・記録する人・お金の画面
 function renderShared() {
   let bar = $('shared-bar');
-  if (!isSharedDev()) { if (bar) bar.remove(); document.body.classList.remove('shared-dev'); return; }
+  if (!isSharedDev() && !SH_ADMIN) { if (bar) bar.remove(); document.body.classList.remove('shared-dev'); return; }
   document.body.classList.add('shared-dev');
   if (!bar) { bar = document.createElement('div'); bar.id = 'shared-bar'; const top = document.querySelector('.top'); (top ? top.after(bar) : document.body.prepend(bar)); }
+  if (SH_ADMIN) {   // 管理者として開いている間: 誰が開いているかと残り時間、終了のボタンだけ
+    bar.innerHTML = `<div class="sh-in"><b>共用タブレット</b><span class="sh-elev">${esc(SH_ADMIN.name)}さん(管理者)として操作中 <b id="sh-left"></b></span><button type="button" class="btn sm" id="sh-adm-end">終了する</button></div>`;
+    $('sh-adm-end').onclick = () => closeAdmin('共用の画面に戻りました');
+    return;
+  }
+  SH_ADMINS = (D.me && D.me.admins) || [];
   const act = SH_ACTOR && Date.now() - SH_ACT_AT <= SH_ACT_IDLE ? SH_ACTOR : '';
   const can = (D.me.elevable || []).length;
   bar.innerHTML = `<div class="sh-in"><b>共用タブレット</b><span>記録する方: <button type="button" class="btn ghost sm" id="sh-actor">${act ? esc(act) : 'お名前を選ぶ'}</button></span>
-    ${SH_ELEV ? `<span class="sh-elev">${esc(SH_ELEV.name)}さんとしてお金・原価を表示中 <b id="sh-left"></b></span><button type="button" class="btn sm" id="sh-close">お金の画面を閉じる</button>` : can ? `<button type="button" class="btn ghost sm" id="sh-open">お金・原価の画面を開く</button>` : ''}</div>`;
+    ${SH_ELEV ? `<span class="sh-elev">${esc(SH_ELEV.name)}さんとしてお金・原価を表示中 <b id="sh-left"></b></span><button type="button" class="btn sm" id="sh-close">お金の画面を閉じる</button>` : can ? `<button type="button" class="btn ghost sm" id="sh-open">お金・原価の画面を開く</button>` : ''}
+    ${!SH_ELEV && SH_ADMINS.length ? `<button type="button" class="btn ghost sm" id="sh-admin">管理者として開く</button>` : ''}</div>`;
   $('sh-actor').onclick = () => pickActor();
   if ($('sh-open')) $('sh-open').onclick = () => openElev();
   if ($('sh-close')) $('sh-close').onclick = () => closeElev('閉じました');
+  if ($('sh-admin')) $('sh-admin').onclick = () => openElev(true);
 }
 // お金・原価の画面を開く: 本人のお名前を選び、本人の4桁の暗証番号(数字の並びは毎回入れかえる)
-function openElev() {
-  const names = (D.me && D.me.elevable) || [];
-  openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">お金・原価の画面を開く</h2><p class="k">お金・原価の閲覧権限がある方のみ開けます。ご自身のスマートフォンの「金額表示のロック」で設定した、4桁の暗証番号を入力してください。2分操作がないと自動で閉じます(最長15分)。周りの方に見られないようにご注意ください。</p>
+function openElev(admin) {
+  const names = admin ? SH_ADMINS : (D.me && D.me.elevable) || [];
+  openSheet((admin ? `<h2 style="margin:0 70px 8px 0;font-size:20px">管理者として開く</h2><p class="k">管理者の方のみ開けます。ご自身のスマートフォンの「金額表示のロック」で設定した、4桁の暗証番号を入力してください。開いている間は、設定の変更やスタッフの許可など、管理者のスマートフォンと同じ操作ができます。2分操作がないと共用の画面に戻ります(最長15分)。周りの方に見られないようにご注意ください。</p>`
+    : `<h2 style="margin:0 70px 8px 0;font-size:20px">お金・原価の画面を開く</h2><p class="k">お金・原価の閲覧権限がある方のみ開けます。ご自身のスマートフォンの「金額表示のロック」で設定した、4桁の暗証番号を入力してください。2分操作がないと自動で閉じます(最長15分)。周りの方に見られないようにご注意ください。</p>`) + `
     <div class="seg" id="el-who" style="flex-wrap:wrap;justify-content:flex-start;margin:10px 0">${names.map((n, i) => `<button type="button" data-v="${esc(n)}" aria-pressed="${i === 0 && names.length === 1}">${esc(n)}</button>`).join('')}</div>
     <div id="el-dots" style="font-size:32px;letter-spacing:.4em;text-align:center;margin:8px 0">○○○○</div>
     <div id="el-pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:320px;margin:0 auto"></div>
@@ -3330,19 +3340,20 @@ function openElev() {
     if (pin.length >= 4) return; pin += b.dataset.d; dots();
     if (pin.length < 4) return;
     if (!who) { $('el-msg').textContent = 'お名前を選択してください'; pin = ''; dots(); return; }
-    const r = await api({ kind: 'app_shared_elev', who, pin }); pin = ''; dots();
+    const r = await api({ kind: admin ? 'app_shared_admin' : 'app_shared_elev', who, pin }); pin = ''; dots();
     if (!r.ok) { $('el-msg').textContent = r.error || '開けませんでした'; return; }
-    SH_ELEV = { tok: r.tok, name: r.name, idle: r.idle, max: r.max, at: Date.now(), last: Date.now() };
-    closeSheet(); await load(); elevTick(); toast(`${r.name}さんとして、お金・原価を表示しています`, 'ok');
+    const k = { tok: r.tok, name: r.name, idle: r.idle, max: r.max, at: Date.now(), last: Date.now() };
+    if (admin) SH_ADMIN = k; else SH_ELEV = k;
+    closeSheet(); await load(); renderShared(); elevTick(); toast(admin ? `${r.name}さん(管理者)として開きました。2分操作がないと共用の画面に戻ります` : `${r.name}さんとして、お金・原価を表示しています`, 'ok');
   });
 }
 let elevTimer = null;
 function elevTick() {
   clearInterval(elevTimer);
   elevTimer = setInterval(() => {
-    if (!SH_ELEV) { clearInterval(elevTimer); return; }
-    const now = Date.now(), left = Math.min(SH_ELEV.idle - (now - SH_ELEV.last), SH_ELEV.max - (now - SH_ELEV.at));
-    if (left <= 0) { closeElev('操作がなかったため、お金の画面を閉じました'); return; }
+    const K = SH_ADMIN || SH_ELEV; if (!K) { clearInterval(elevTimer); return; }
+    const now = Date.now(), left = Math.min(K.idle - (now - K.last), K.max - (now - K.at));
+    if (left <= 0) { if (SH_ADMIN) closeAdmin('操作がなかったため、共用の画面に戻りました'); else closeElev('操作がなかったため、お金の画面を閉じました'); return; }
     const e = $('sh-left'); if (e) e.textContent = `あと${Math.floor(left / 60000)}:${String(Math.floor(left % 60000 / 1000)).padStart(2, '0')}`;
   }, 1000);
 }
@@ -3351,22 +3362,29 @@ async function closeElev(msg) {
   api({ kind: 'app_shared_end', tok }).catch(() => {});
   await load(); if (cur && !['today', 'howto', 'hyg'].includes(cur)) show('today'); if (msg) toast(msg, 'ok');
 }
+// 12/9 管理者として開いたのを終える(終了のボタン・2分操作なし・画面を隠したとき)
+async function closeAdmin(msg) {
+  if (!SH_ADMIN) return; const tok = SH_ADMIN.tok; SH_ADMIN = null; clearInterval(elevTimer);
+  api({ kind: 'app_shared_end', tok }).catch(() => {});
+  closeSheet(); await load(); renderShared(); show('today'); if (msg) toast(msg, 'ok');
+}
 // 操作があれば、お金の画面の残り時間をのばす(サーバー側も同じく2分で閉じる)。画面を隠したら(ほかのアプリ・スリープ)すぐ閉じる
-['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (SH_ELEV) SH_ELEV.last = Date.now(); if (SH_ACTOR) SH_ACT_AT = Math.max(SH_ACT_AT, Date.now() - 1); }, true));
-document.addEventListener('visibilitychange', () => { if (document.hidden && SH_ELEV) closeElev(''); });
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (SH_ELEV) SH_ELEV.last = Date.now(); if (SH_ADMIN) SH_ADMIN.last = Date.now(); if (SH_ACTOR) SH_ACT_AT = Math.max(SH_ACT_AT, Date.now() - 1); }, true));
+document.addEventListener('visibilitychange', () => { if (document.hidden && SH_ELEV) closeElev(''); if (document.hidden && SH_ADMIN) closeAdmin(''); });
 // 店主のスマートフォン: 設定の「共用タブレット」
 async function sharedSetBox() {
   const box = $('shared-set'); if (!box) return;
   const r = await api({ kind: 'app_shared' }).catch(() => null); if (!r || !r.ok) { box.innerHTML = ''; return; }
-  const dv = r.dev, d8 = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  box.innerHTML = `<p class="k" style="margin:4px 0 8px">厨房などでみんなで使うタブレットを、お店に1台だけ登録できます。ログインは不要で、衛生記録と作り方を利用できます。記録は、タブレットで選んだお名前で残ります。${D.plan && D.plan.plan === 'start' ? 'スタートプランでは、写真はご自身のスマートフォンから撮影してください。お金・原価の画面は表示しません。' : '撮影も利用できます。お金・原価の画面は、権限のある方が本人の暗証番号を入れたときだけ、2分間(最長15分)表示します。'}共用タブレットからは、設定・メンバーの変更はできません。</p>
-    ${dv ? `<p style="margin:0 0 8px"><b>登録中: ${esc(dv.name || 'タブレット')}</b> <span class="k">${d8(dv.at)} 登録</span></p>${r.elev ? `<p class="k" style="margin:0 0 8px">最後にお金の画面を開いた方: ${esc(r.elev.name)}(${d8(r.elev.at)})</p>` : ''}` : '<p class="k" style="margin:0 0 8px">登録中のタブレットはありません。</p>'}
-    <div class="ask" style="margin:0"><button class="btn${dv ? ' ghost' : ''}" type="button" id="sh-code">${dv ? '別のタブレットに入れ替える' : '共用タブレットを登録する'}</button>${dv ? '<button class="btn ghost" type="button" id="sh-revoke">登録を外す</button>' : ''}</div><div id="sh-code-out"></div>`;
+  const devs = r.devs || (r.dev ? [r.dev] : []), max = r.max || 1, full = devs.length >= max, d8 = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  box.innerHTML = `<p class="k" style="margin:4px 0 8px">厨房などでみんなで使うタブレットを、お店に${max}台まで登録できます。ログインは不要で、衛生記録と作り方を利用できます。記録は、タブレットで選んだお名前で残ります。${D.plan && D.plan.plan === 'start' ? 'スタートプランでは、写真はご自身のスマートフォンから撮影してください。お金・原価の画面は表示しません。' : '撮影も利用できます。お金・原価の画面は、権限のある方が本人の暗証番号を入れたときだけ、2分間(最長15分)表示します。'}設定の変更やスタッフの許可は、タブレットの「管理者として開く」から、管理者の暗証番号を入れたときだけ行えます(2分操作がないと共用の画面に戻ります)。</p>
+    ${devs.length ? devs.map((dv, i) => `<div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap"><span><b>${esc(dv.name || 'タブレット')}</b> <span class="k">${d8(dv.at)} 登録</span></span><button class="btn ghost sm" type="button" data-shrv="${esc(dv.id || '')}">登録を外す</button></div>`).join('') : '<p class="k" style="margin:0 0 8px">登録中のタブレットはありません。</p>'}
+    ${r.elev ? `<p class="k" style="margin:0 0 4px">最後にお金の画面を開いた方: ${esc(r.elev.name)}(${d8(r.elev.at)})</p>` : ''}${r.admin ? `<p class="k" style="margin:0 0 8px">最後に管理者として開いた方: ${esc(r.admin.name)}(${d8(r.admin.at)})</p>` : ''}
+    <div class="ask" style="margin:0"><button class="btn${devs.length ? ' ghost' : ''}" type="button" id="sh-code">${full ? '別のタブレットに入れ替える' : devs.length ? 'もう1台登録する' : '共用タブレットを登録する'}</button></div><div id="sh-code-out"></div>`;
   $('sh-code').onclick = async () => {
     const x = await api({ kind: 'app_shared', act: 'code' }); if (!x.ok) { toast(x.error || '発行できませんでした', 'ng'); return; }
-    $('sh-code-out').innerHTML = `<div class="card" style="margin-top:10px"><p style="margin:0">タブレットのブラウザで <b>${esc(x.url.replace(/^https?:\/\//, ''))}</b> を開き、次の番号を入力してください(10分間有効)。</p><p style="font-size:34px;letter-spacing:.3em;margin:8px 0;font-weight:700">${esc(x.code)}</p><p class="k" style="margin:0">${dv ? '登録すると、今のタブレットはその場で使えなくなります。' : ''}この番号は、ほかの方に伝えないでください。</p></div>`;
+    $('sh-code-out').innerHTML = `<div class="card" style="margin-top:10px"><p style="margin:0">タブレットのブラウザで <b>${esc(x.url.replace(/^https?:\/\//, ''))}</b> を開き、次の番号を入力してください(10分間有効)。</p><p style="font-size:34px;letter-spacing:.3em;margin:8px 0;font-weight:700">${esc(x.code)}</p><p class="k" style="margin:0">${full ? `登録すると、${esc((devs.slice().sort((a, b) => a.at - b.at)[0] || {}).name || '前のタブレット')}(いちばん前に登録したもの)はその場で使えなくなります。` : ''}この番号は、ほかの方に伝えないでください。</p></div>`;
   };
-  if ($('sh-revoke')) twice($('sh-revoke'), 'もう一度押すと登録を外します', async () => { const x = await api({ kind: 'app_shared', act: 'revoke' }); if (x.ok) { toast('共用タブレットの登録を外しました', 'ok'); sharedSetBox(); } });
+  box.querySelectorAll('[data-shrv]').forEach(b => twice(b, 'もう一度押すと登録を外します', async () => { const x = await api({ kind: 'app_shared', act: 'revoke', id: b.dataset.shrv }); if (x.ok) { toast('共用タブレットの登録を外しました', 'ok'); sharedSetBox(); } }));
 }
 // ================= 12/8 他のソフトとの連携を面倒にしない =================
 // 使っている道具を聞き、その道具の案内だけを出す。手順の文章は各社の公開ヘルプのメニュー名に沿う(画面の名前は各社の更新で変わることがある)
@@ -3884,7 +3902,7 @@ function renderSet() {
       <div class="ask"><button class="btn ghost sm" type="button" id="tx-save">税率を保存</button></div></div>` : ''}
     ${D.me && D.me.owner && PL('sales') && !SH('regclose') ? `<div class="set-row" style="display:block"><span>レジ<br><span class="k">POSレジの有無によって、閉店後のレジ締めの方法が変わります。釣銭準備金は、毎朝レジに用意しておく金額です</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">${seg('regmode', [['pos', 'POSレジがある'], ['none', 'POSレジはない']], (D.reg || {}).mode || '')}<span class="k">釣銭準備金</span><input id="rg-fl" inputmode="numeric" style="width:7em" value="${(D.reg || {}).float || ''}" aria-label="釣銭準備金"><span class="k">円</span><button class="btn ghost sm" type="button" id="rg-fls">決定</button></div></div>` : ''}
     ${D.me && D.me.owner ? `<div class="set-row"><span>金額表示のロック<br><span class="k">店舗のタブレットを置いたままにしても、売上や原価を見られないようにします。設定した時間操作がないと非表示になり、再表示には各自の4桁の暗証番号が必要です</span></span><div class="seg" id="mlock-seg">${[[0, '使用しない'], [5, '5分'], [10, '10分'], [30, '30分']].map(([v, l]) => `<button type="button" data-ml="${v}" aria-pressed="${((MLOCK || {}).min || 0) === v}">${l}</button>`).join('')}</div></div>` : ''}
-    ${D.me && D.me.owner && !isSharedDev() ? `<div class="set-row" style="display:block"><span>共用タブレット</span><div id="shared-set"><p class="k">読み込んでいます…</p></div></div>` : ''}
+    ${D.me && D.me.owner && !isSharedDev() && !SH_ADMIN ? `<div class="set-row" style="display:block"><span>共用タブレット</span><div id="shared-set"><p class="k">読み込んでいます…</p></div></div>` : ''}
     ${D.me && D.me.owner ? `<div class="set-row" style="display:block"><span>お使いのレジ・会計ソフト<br><span class="k">選んだ道具に合わせて、売上の取り込みと税理士・会計ソフトへの書き出しの手順を表示します。選ばなくても使えます</span></span>${toolsBox('set-tools')}<label class="k" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="set-nudge"${D.toolsNudge !== false ? ' checked' : ''}>毎月3日に、先月の売上の取り込みと税理士に渡すまとめをお知らせする(月に1回)</label></div>` : ''}
     ${D.me && D.me.owner && (D.jobList || []).length ? `<div class="set-row" style="display:block"><span>利用する業務<br><span class="k">選択した業務の画面が、メニューの上位に表示されます。撮影・取り込み一覧・原価・食品表示・衛生・帳簿は常に表示されます。その他の画面は「その他の機能」から開けます</span></span><div class="seg" id="jobs" style="flex-wrap:wrap;margin-top:8px">${D.jobList.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${jobsNow().includes(k)}">${l}</button>`).join('')}</div></div>` : ''}
     ${D.me && D.me.owner && CF ? `<div class="set-row" style="display:block"><span>店舗のデータを書き出す<br><span class="k">店舗の記録をすべて、いつでも書き出せます(解約時も同様です)。表ごとのCSVはExcelで開けます。店主のみ利用できます</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" type="button" id="exp-all">すべて書き出す</button></div><div id="exp-list" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div></div>` : ''}
