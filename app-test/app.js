@@ -3336,8 +3336,10 @@ function renderProto() {
 function ptDraw() {
   const box = $('proto-box'), it = PTI, R = it.rounds, cur = R[ptN - 1] || R[R.length - 1], cost = PT.cost, own = PT.owner, made = it.st === '商品化';
   // 材料の名前は、出てきた順に1行ずつ
-  const names = []; R.forEach(r => r.ings.forEach(g => { if (!names.includes(g[0])) names.push(g[0]); }));
-  const q = (r, nm) => { const g = r.ings.find(x => x[0] === nm); return g ? `${g[1]}${g[2]}` : '—'; };
+  // 見出しごとに分けて数える(別の見出しに同じ材料があっても1行ずつ)
+  const keyed = r => { let h = '', out = {}; r.ings.forEach(g => { if (g[2] === '見出し') { h = g[0]; return; } out[h + '\u0001' + g[0]] = g; }); return out; };
+  const KR = R.map(keyed), names = []; R.forEach(r => { let h = ''; r.ings.forEach(g => { const k = g[2] === '見出し' ? (h = g[0], '\u0002' + g[0]) : h + '\u0001' + g[0]; if (!names.includes(k)) names.push(k); }); });
+  const q = (r, k) => { const g = KR[R.indexOf(r)][k]; return g ? `${g[1]}${g[2]}` : '—'; };
   const cell = (i, v, pv) => `<td class="${i > 0 && v !== pv ? 'pt-chg' : ''}${i === ptN - 1 ? ' pt-cur' : ''}">${v}</td>`;
   const row = (label, f) => `<tr><td>${label}</td>${R.map((r, i) => cell(i, f(r), i ? f(R[i - 1]) : null)).join('')}</tr>`;
   const per = r => r.calc.per != null ? yen1(r.calc.per) : '—';
@@ -3345,14 +3347,14 @@ function ptDraw() {
     <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><h2 style="margin:0;font-size:20px">${esc(it.name)}</h2>${ptTag(it.st)}${made ? `<span class="k">商品「${esc(it.product)}」として登録済み</span>` : ''}</div>
       <div class="ask" style="margin:10px 0 0;flex-wrap:wrap">${made ? '' : `<button class="btn" type="button" id="pt-next">第${ptN}回をもとに第${R.length + 1}回を作る</button>`}${own && !made ? '<button class="btn ghost" type="button" id="pt-make">商品にする</button>' : ''}${made ? '' : `<button class="btn ghost" type="button" id="pt-st">${it.st === '見送り' ? '試作中に戻す' : '見送りにする'}</button>`}<button class="btn ghost" type="button" id="pt-rn">名前を変える</button></div></div>
     <div class="pt-rounds">${R.map((r, i) => `<button type="button" class="pt-rd${i === ptN - 1 ? ' on' : ''}" data-rn="${i + 1}"><div class="pt-ph" data-ptimg="${esc(r.img || '')}">${r.img ? '' : '写真なし'}</div><div class="pt-in"><b>第${i + 1}回</b> <span class="k">${ptDay(r.at)}${r.by ? '・' + esc(r.by) : ''}</span>${r.memo ? `<div class="k pt-memo">${esc(r.memo)}</div>` : ''}</div></button>`).join('')}</div>
-    <div class="card"><h3 style="margin:0 0 8px">回ごとの比較</h3><div style="overflow-x:auto"><table class="ptab pt-tab"><thead><tr><th>材料</th>${R.map((r, i) => `<th class="${i === ptN - 1 ? 'pt-cur' : ''}">第${i + 1}回</th>`).join('')}</tr></thead><tbody>
-      ${names.map(nm => R.some(r => r.ings.some(g => g[0] === nm && g[2] === '見出し')) ? `<tr class="pt-sec"><td colspan="${R.length + 1}">${esc(nm)}</td></tr>` : row(esc(nm), r => q(r, nm))).join('') || `<tr><td colspan="${R.length + 1}" class="k">配合はまだ入っていません</td></tr>`}
+    ${R.length < 2 ? '' : `<div class="card"><h3 style="margin:0 0 8px">回ごとの比較</h3><div style="overflow-x:auto"><table class="ptab pt-tab"><thead><tr><th>材料</th>${R.map((r, i) => `<th class="${i === ptN - 1 ? 'pt-cur' : ''}">第${i + 1}回</th>`).join('')}</tr></thead><tbody>
+      ${names.map(k => k[0] === '\u0002' ? `<tr class="pt-sec"><td colspan="${R.length + 1}">${esc(k.slice(1))}</td></tr>` : row(esc(k.split('\u0001')[1]), r => q(r, k))).join('') || `<tr><td colspan="${R.length + 1}" class="k">配合はまだ入っていません</td></tr>`}
       ${row('<b>できる数</b>', r => r.pieces ? r.pieces + '個' : '—')}
       ${row('総重量', r => r.calc.grams ? r.calc.grams.toLocaleString('ja-JP') + 'g' : '—')}
       ${cost ? row('<b>1個の原価</b>', per) + row('売価(税込)', r => r.price ? yen(r.price) : '—') + row('原価率', r => r.calc.rate != null ? r.calc.rate + '%' : '—') + (R.some(r => r.calc.guide) ? row(`売価の目安(原価率${esc(String((R.find(r => r.calc.target) || { calc: {} }).calc.target || ''))}%)`, r => r.calc.guide ? yen(r.calc.guide) : '—') : '') : ''}
       ${row('アレルゲン', r => r.calc.allergens.length ? esc(r.calc.allergens.join('・')) : '—')}
-    </tbody></table></div><p class="k" style="margin:6px 0 0">前の回から変わった所に色を付けています。${cost ? '原価は、今の材料の単価で計算し直しています。' : ''}${cur.calc.unknown.length ? `<br>単価や重さが未登録の材料: ${esc(cur.calc.unknown.join('、'))}(材料の画面で登録すると、原価に入ります)` : ''}</p></div>
-    <div class="card pt-sheet"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><h3 style="margin:0">第${ptN}回の原価表</h3><span class="k">${ptDay(cur.at)}${cur.by ? '・' + esc(cur.by) : ''}</span></div>
+    </tbody></table></div><p class="k" style="margin:6px 0 0">前の回から変わった所に色を付けています。${cost ? '原価は、今の材料の単価で計算し直しています。' : ''}${cur.calc.unknown.length ? `<br>単価や重さが未登録の材料: ${esc(cur.calc.unknown.join('、'))}(材料の画面で登録すると、原価に入ります)` : ''}</p></div>`}
+    <div class="card pt-sheet"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>第${ptN}回の原価表</b><span class="k">${ptDay(cur.at)}${cur.by ? '・' + esc(cur.by) : ''}</span></div>
       <table class="pt-hd"><tr><th>料理名</th><td><b>${esc(it.name)}</b></td></tr>
         ${cost ? `<tr><th>売値(税込)</th><td><input id="pt-sell" inputmode="numeric" value="${cur.price || ''}" placeholder="円"${made ? ' disabled' : ''}> 円</td></tr>
         <tr><th>原価</th><td>${cur.calc.per != null ? `1個 <b>${yen1(cur.calc.per)}</b>` : ''}${cur.calc.batch ? `<span class="k">(全体 ${yen(cur.calc.batch)}${cur.calc.unknown.length ? '・未登録の材料を除く' : ''})</span>` : '—'}</td></tr>
@@ -3387,7 +3389,7 @@ function ptDraw() {
   ptPhoto(box);
 }
 function ptIngRow(g, lock, c) {
-  const dis = lock ? ' disabled' : '', x = lock ? '<span></span>' : '<button type="button" class="btn ghost sm" data-k="x" aria-label="この行を外す">外す</button>';
+  const dis = lock ? ' disabled' : '', x = lock ? '<span></span>' : '<button type="button" class="pt-x" data-k="x" aria-label="この行を外す" title="この行を外す">×</button>';
   if (g[2] === '見出し') return `<div class="pt-ing pt-h"><input data-k="n" value="${esc(g[0] || '')}" placeholder="見出し(例: 生地)"${dis}>${x}</div>`;
   const cc = c ? `<span class="pt-u">${esc(c.unit || '')}</span><span class="pt-y">${c.yen != null ? yen1(c.yen) : ''}</span>` : '';
   return `<div class="pt-ing"><input data-k="n" list="pt-mats" value="${esc(g[0] || '')}" placeholder="材料"${dis}><span class="pt-qu"><input data-k="q" inputmode="decimal" value="${esc(String(g[1] || ''))}" placeholder="分量"${dis}><input data-k="u" list="pt-units" value="${esc(g[2] || 'g')}"${dis}></span>${cc}${x}</div>`;
