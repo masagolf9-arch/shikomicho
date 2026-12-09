@@ -1845,9 +1845,19 @@ function renderPdet() {
     </div>
     <datalist id="mat-names">${matOpts()}</datalist>
     ${partPanel(p, canEdit)}
-    <details class="setd cs-steps"><summary>作り方(${(p.steps || []).length}手順)</summary>${(p.steps || []).length ? `<ol>${steps}</ol>` : '<p class="k" style="margin:0">まだ手順がありません。「編集する」から入力できます。</p>'}</details>
+    <div class="cs cs-how"><div class="cs-how-h"><b>作り方</b><span class="k" id="how-st"></span></div>${canEdit ? `<textarea id="how-tx" class="cs-how-tx" rows="${Math.max(4, (p.steps || []).length + 2)}" placeholder="1行に1つずつ書きます。&#10;例: 卵と砂糖を湯せんで温め、白くもったりするまで泡立てる" aria-label="作り方">${esc((p.steps || []).map((t, i) => (i + 1) + '. ' + t).join('\n'))}</textarea>` : (p.steps || []).length ? `<ol>${steps}</ol>` : '<p class="k" style="margin:0">まだ手順がありません。</p>'}</div>
     <details class="setd"><summary>その他の設定(提供方法・税率・単価が未登録の材料・組み合わせ・削除)</summary><div id="pdet-set"></div></details>`;
   bindStepImgs(box); bindPartPanel(box, p);
+  // 12/9 作り方は書き足すだけ。手を止めて少したつと自動で保存する(番号は自分で付けなくてよい)
+  const htx = $('how-tx');
+  if (htx) {
+    const grow = () => { htx.style.height = 'auto'; htx.style.height = htx.scrollHeight + 2 + 'px'; }; grow();
+    const lines = () => htx.value.split('\n').map(x => x.replace(/^\s*\d+\s*[.．、)）]\s*/, '').trim()).filter(Boolean);
+    let tm = null, last = JSON.stringify(p.steps || []), grp = 'h' + Date.now().toString(36);
+    const save = async () => { const v = lines(); if (JSON.stringify(v) === last) return; $('how-st').textContent = '保存しています…'; const out = await api({ kind: 'app_set', field: 'steps', product: p.name, value: v, grp }).catch(() => null); if (out && out.ok) { last = JSON.stringify(v); if (out.data) D = out.data; $('how-st').textContent = '保存しました'; } else $('how-st').textContent = (out && out.error) || '保存できませんでした。通信を確認してください'; };
+    htx.oninput = () => { grow(); $('how-st').textContent = ''; clearTimeout(tm); tm = setTimeout(save, 1500); };
+    htx.onblur = () => { clearTimeout(tm); save(); };
+  }
   if ($('pdet-cook')) $('pdet-cook').onclick = () => cookOpen(p.name, { f: prodN && p.pieces ? prodN / p.pieces : null });
   $('pdet-x').onclick = pdetClose;
   if ($('pdet-undo')) $('pdet-undo').onclick = () => costUndo();
