@@ -4578,7 +4578,7 @@ function maCross(o) {
   if (o.items.length < 3) return '';
   const rs = {}, rp = {}; maRank(o.items, 'sales').forEach(x => rs[x.i.name] = x.rank); maRank(o.items, 'profit').forEach(x => rp[x.i.name] = x.rank);
   const cell = (s, p) => o.items.filter(i => rs[i.name] === s && rp[i.name] === p).sort((a, b) => b.profit - a.profit);
-  const M = { AA: '主力。最優先で守る', AC: '売れるが利益が薄い。価格・原価の見直し', CA: '利益は厚いが売上が小さい。おすすめを強める', CC: '入れ替え・作る数の削減の候補' };
+  const M = { AA: '主力。最優先で守る', AC: '販売数は多いが利益が薄い。価格・原価の見直し', CA: '利益は厚いが売上が小さい。おすすめを強める', CC: '入れ替え・作る数の削減の候補' };
   return `<div class="card ma-cross" style="margin-top:12px"><h2 class="ch">クロスABC分析</h2><p class="k" style="margin:4px 0 8px">売上のランク(縦)と粗利のランク(横)を掛け合わせて、売上と利益の両方から位置づけを見ます。</p>
     <div class="scroll"><table class="cx-t"><tr><th></th>${['A', 'B', 'C'].map(p => `<th>粗利 ${p}</th>`).join('')}</tr>
     ${['A', 'B', 'C'].map(s => `<tr><th>売上 ${s}</th>${['A', 'B', 'C'].map(p => { const c = cell(s, p), m = M[s + p]; return `<td class="cx cx-${s}${p}">${c.length ? c.map(i => `<div>${esc(i.name)}</div>`).join('') : '<span class="k">-</span>'}${m ? `<small>${m}</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div></div>`;
@@ -4616,14 +4616,14 @@ function maChart(o, U) {
     </svg></div>
     <p class="k" style="margin:6px 0 0">点線は基準線(販売数 ${o.popLine}${U}=1品あたりの平均の70%・1${U}の粗利 ${o.marginLine}円=販売数で重みづけした平均)。右上ほど、よく売れて利益の大きい商品です。点に触れると数字が出ます。</p></div>`;
 }
-// 値上げの試し計算: 売れる数が変わらないとき、月の粗利と原価率がどう変わるか(AIは使わない)
+// 値上げの試し計算: 販売数が変わらないとき、月の粗利と原価率がどう変わるか(AIは使わない)
 function maSim(o, U) {
   const its = (o.items || []).slice().sort((a, b) => b.qty - a.qty); if (!its.length) return '';
   return `<div class="card ma-sim" style="margin-top:12px"><h2 class="ch">値上げの試し計算</h2>
     <div class="row" style="flex-wrap:wrap;gap:8px"><select id="ms-item" aria-label="商品" style="flex:1;min-width:0">${its.map((i, k) => `<option value="${k}">${esc(i.name)}(${i.qty}${U})</option>`).join('')}</select>
     <div class="seg" id="ms-d">${[30, 50, 100].map(d => `<button type="button" data-d="${d}"${d === 50 ? ' aria-pressed="true"' : ''}>+${d}円</button>`).join('')}</div></div>
     <div id="ms-out" style="margin-top:10px" aria-live="polite"></div>
-    <p class="k" style="margin:6px 0 0">値上げ額は税抜です。売れる数が集計期間と同じ場合の試算です。実際は、値上げで売れる数が減ることもあります。</p></div>`;
+    <p class="k" style="margin:6px 0 0">値上げ額は税抜です。販売数が集計期間と同じ場合の試算です。実際は、値上げで販売数が減ることもあります。</p></div>`;
 }
 function bindMaSim(box, o, U) {
   const sel = box.querySelector('#ms-item'); if (!sel) return;
