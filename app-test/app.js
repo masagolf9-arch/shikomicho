@@ -2039,7 +2039,8 @@ function cookRows(p, f) {
   });
 }
 // 工程の文に出てくる材料(名前が文に含まれるもの)
-const cookStepMats = (rows, t) => rows.filter(r => r.name && r.name.length >= 2 && t.includes(r.name));
+// 1文字の材料(卵・塩・水など)は、前後が言葉の区切り(と・を・に・、など)のときだけ使うとみなす(「卵白」「塩分」は数えない)
+const cookStepMats = (rows, t) => rows.filter(r => { const n = r.name || ''; if (!n) return false; if (n.length >= 2) return t.includes(n); return new RegExp('(^|[^一-龥々ぁ-んァ-ヶー])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[とをにはがのもや、・,。\\s]|$)').test(t); });
 // 工程の文の時間(「20分蒸す」「1時間寝かせる」「30秒」)
 function cookTime(t) {
   const m = String(t).match(/(\d+(?:\.\d+)?)\s*(時間|分(?![立けの目割])|秒)(?:\s*(?:〜|~|-|から)\s*\d+\s*(?:時間|分|秒))?/); if (!m) return 0;   // 「8分立て」「3分の1」は時間ではない
@@ -2077,6 +2078,7 @@ function cookDraw() {
   const head = `<div class="ck-head"><div class="ck-tt"><span class="k">${crumb}</span><b>${esc(p.name)}</b>${p.kind === 'part' ? ' <span class="pill gray">仕込み品</span>' : ''}${C.step >= 0 ? `<span class="ck-no">${C.step === 0 ? '材料の準備' : `工程 ${C.step} / ${steps.length}`}</span>` : ''}</div><button type="button" class="ck-x" data-ckx>${COOK.stack.length ? '元のレシピに戻る' : '終了'}</button></div>${cookTimerBar()}`;
   // 作る量を選ぶ
   if (C.step < 0) {
+    if (!C.f && !C.need) C.f = 1;   // 最初は「1回の仕込み」を選んだ状態にする(何個分で作るかを見えるように)
     const opts = per ? [...new Set([Math.round(per / 2), per, per * 2, per * 3].filter(v => v > 0))] : [];
     ov.innerHTML = head + `<div class="ck-body ck-start"><h2>作る量を選んでください</h2>
       ${C.need ? `<p class="ck-big">${cookFmt(C.need)}g 分</p><p class="k">元のレシピで使う量です</p>` : per ? `<div class="ck-qs">${opts.map(v => `<button type="button" class="ck-q${C.f && Math.abs(C.f * per - v) < 0.01 ? ' on' : ''}" data-q="${v}">${v}${esc(UU)}</button>`).join('')}</div>
