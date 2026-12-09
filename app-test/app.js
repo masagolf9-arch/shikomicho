@@ -1817,18 +1817,35 @@ function renderPdet() {
   const algs = p.label ? p.label.allergens : [];
   const matOf = r => D.materials.find(m => m.name === (r.which || r.name) || m.name === r.name || (m.aliases || []).includes(r.name));
   const qn = per ? `<span class="qn">${[1, per, 50, 100, 200].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b).map(v => `<button type="button" data-qn="${v}" class="${v === n ? 'on' : ''}">${v}${U}</button>`).join('')}<label><input type="number" id="qn-in" min="1" max="9999" inputmode="numeric" value="${n}" aria-label="個数">${U}分</label></span>` : `<span class="k">1仕込み分 ${p.batch_grams ? fq(p.batch_grams) : ''}<br>(「1${U}の重さ」を入力すると、個数で表示できます)</span>`;
-  const rows = p.rows.map((r, i) => {
+  const money = !noCost(), ppgOf = m => m && m.ppg ? '1kg ' + Math.round(m.ppg * 1000).toLocaleString() + '円' : m && m.ppu ? '1個 ' + m.ppu + '円' : '';
+  // 12/9 原価表の形(料理名・売値・原価・原価率/材料名・分量・原体価格・価格)。紙の原価表に近い大きさ
+  const rows = p.rows.map(r => {
     const m = matOf(r), al = m ? (m.allergens || []) : [];
-    const amt = r.grams == null ? `<b>${(Math.round(r.qty * f * 10) / 10)}<small>${esc(r.unit)}</small></b>` : `<b>${fq(r.grams * f).replace(/(kg|g)$/, '<small>$1</small>')}</b>`;
-    return `<div class="row"><span>${esc(r.name)}${r.src === 'part' ? ' <span class="k">仕込み品</span>' : ''}${al.length ? `<span class="alg">${al.map(esc).join('・')}</span>` : ''}${r.src === 'est' ? '<span class="est">仮</span>' : r.src === 'unknown' ? '<span class="est" style="color:var(--warn)">材料未登録</span>' : ''}</span>${amt}<span></span></div>`;
+    const amt = r.grams == null ? `${Math.round(r.qty * f * 10) / 10}${esc(r.unit)}` : fq(r.grams * f);
+    const note = r.src === 'part' ? '<span class="k">仕込み品</span>' : r.src === 'est' ? '<span class="cs-est">仮</span>' : r.src === 'unknown' ? '<span class="cs-est">未登録</span>' : '';
+    return `<tr><td>${esc(r.name)}${al.length ? `<span class="alg">${al.map(esc).join('・')}</span>` : ''}${note}</td><td class="n">${amt}</td>${money ? `<td class="u">${r.src === 'part' ? '仕込み品' : esc(ppgOf(m)) || '—'}</td><td class="n">${r.cost != null ? yen1(r.cost * f) : '—'}</td>` : ''}</tr>`;
   }).join('');
   const total = p.batch_grams ? fq(p.batch_grams * f) : '';
-  const steps = (p.steps || []).map((t, i) => `<li><span>${esc(t)}${(p.simgs || [])[i] ? `<div><img class="stimg" data-img="${esc(p.simgs[i])}" alt="手順${i + 1}の写真" style="max-width:220px;border-radius:8px;margin-top:6px"></div>` : ''}</span><span></span></li>`).join('');
-  box.innerHTML = `<div class="hd2"><h2>${esc(p.name)} <span class="k">${esc(p.part || p.cat || '')}</span></h2><div class="row" style="gap:8px;flex-wrap:wrap">${(() => { const u = lastUndo(); return u && u.kind === 'undo' && u.product === p.name ? `<button class="undo-btn" type="button" id="pdet-undo" title="元に戻す: ${esc(u.label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>元に戻す</span></button>` : ''; })()}${canEdit ? '<button class="btn" type="button" id="pdet-edit">編集する</button>' : ''}<button class="btn ghost" type="button" id="mk-open">レシピ票<span class="mkx">(製造モード)</span></button><button class="pdx" type="button" id="pdet-x" aria-label="閉じる">×</button></div></div>
-    <div class="rv"><div class="pic"><div class="img">${img ? `<img class="stimg" data-img="${esc(img)}" alt="${esc(p.name)}">` : esc(p.name)}</div><div class="cap">${p.kind === 'part' ? '仕込み品' : esc(p.cat || '分類なし')} ・ 1回の仕込み ${per ? per + U : (p.batch_grams ? fq(p.batch_grams) : '—')}${p.pw ? ` ・ 1${U} ${p.pw}g` : ''}</div><div class="btns"><button class="btn ghost sm" type="button" id="pdet-photo">写真を撮影・追加</button>${p.kind !== 'part' ? `<button class="btn ghost sm" type="button" id="pdet-label">食品表示</button>` : ''}</div></div>
-    <div class="ml"><div class="mh"><span>材料</span>${qn}</div>${rows}${total ? `<div class="row sub"><span>合計(${per ? n + U : '1仕込み'}分)</span><b style="font-size:16px">${total}</b><span></span></div>` : ''}<div class="row sub"><span>アレルゲン</span><span style="font-weight:500;font-size:13px">${algs.length ? algs.map(esc).join('・') : 'なし'}</span><span></span></div></div></div>
+  const steps = (p.steps || []).map((t, i) => `<li>${esc(t)}${(p.simgs || [])[i] ? `<div><img class="stimg" data-img="${esc(p.simgs[i])}" alt="手順${i + 1}の写真" style="max-width:180px;border-radius:8px;margin-top:4px"></div>` : ''}</li>`).join('');
+  const rt = money && p.price && p.per_piece != null ? Math.round(exRatio(p) * 10) / 10 : null, tg = (p.guide || {}).target || null;
+  box.innerHTML = `<div class="hd2"><h2>${esc(p.name)} <span class="k">${esc(p.part || p.cat || '')}</span></h2><div class="row" style="gap:6px;flex-wrap:wrap">${(() => { const u = lastUndo(); return u && u.kind === 'undo' && u.product === p.name ? `<button class="undo-btn" type="button" id="pdet-undo" title="元に戻す: ${esc(u.label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>元に戻す</span></button>` : ''; })()}${canEdit ? '<button class="btn sm" type="button" id="pdet-edit">編集する</button>' : ''}<button class="btn ghost sm" type="button" id="mk-open">レシピ票(印刷)</button><button class="pdx" type="button" id="pdet-x" aria-label="閉じる">×</button></div></div>
+    <div class="cs">
+      <div class="cs-top"><div class="cs-pic">${img ? `<img class="stimg" data-img="${esc(img)}" alt="${esc(p.name)}">` : '写真なし'}</div>
+        <table class="cs-hd"><tr><th>料理名</th><td><b>${esc(p.name)}</b>${p.kind === 'part' ? ' <span class="k">仕込み品</span>' : p.cat ? ` <span class="k">${esc(p.cat)}</span>` : ''}</td></tr>
+          ${money && p.kind !== 'part' ? `<tr><th>売値(税込)</th><td>${p.price ? yen(p.price) : '<span class="k">未入力</span>'}</td></tr>` : ''}
+          ${money ? `<tr><th>原価</th><td>${p.per_piece != null ? `1${esc(U)} <b>${yen1(p.per_piece)}</b> ` : ''}<span class="k">(1回の仕込み ${yen(p.batch_cost || 0)})</span></td></tr>` : ''}
+          ${money && p.kind !== 'part' ? `<tr><th>原価率</th><td>${rt != null ? `<b${tg && rt > tg ? ' class="cs-over"' : ''}>${rt}%</b>` : '—'}${tg ? ` <span class="k">(目標${tg}%${p.guide && p.guide.inc ? '・売値の目安 ' + yen(p.guide.inc) : ''})</span>` : ''}</td></tr>` : ''}
+          <tr><th>1回の仕込み</th><td>${per ? per + esc(U) : (p.batch_grams ? fq(p.batch_grams) : '—')}${p.pw ? ` <span class="k">(1${esc(U)} ${p.pw}g)</span>` : ''}</td></tr>
+          <tr><th>アレルゲン</th><td>${algs.length ? algs.map(esc).join('・') : 'なし'}</td></tr></table></div>
+      <div class="cs-q"><span class="k">分量の表示</span>${qn}</div>
+      <table class="cs-t"><thead><tr><th>材料名</th><th class="n">分量</th>${money ? '<th>原体価格</th><th class="n">価格</th>' : ''}</tr></thead><tbody>${rows}
+        <tr class="sum"><td>合計(${per ? n + esc(U) : '1仕込み'}分)</td><td class="n">${total}</td>${money ? `<td></td><td class="n">${yen((p.batch_cost || 0) * f)}</td>` : ''}</tr></tbody></table>
+      ${money && (p.unknown || []).length ? `<p class="k" style="margin:4px 0 0">単価が未登録の材料は、原価に含まれていません。</p>` : ''}
+      <div class="cs-btns">${(p.steps || []).length || (p.rows || []).length ? '<button class="btn ghost sm" type="button" id="pdet-cook">作る(厨房向けの表示)</button>' : ''}${p.kind !== 'part' ? '<button class="btn ghost sm" type="button" id="pdet-label">食品表示</button>' : ''}<button class="btn ghost sm" type="button" id="pdet-photo">写真を撮影・追加</button></div>
+    </div>
     <datalist id="mat-names">${matOpts()}</datalist>
-    ${partPanel(p, canEdit)}    <div class="steps2"><h3 style="display:flex;align-items:center;gap:10px">作り方${(p.steps || []).length || (p.rows || []).length ? '<button class="btn sm" type="button" id="pdet-cook">作る(厨房向けの表示)</button>' : ''}</h3>${(p.steps || []).length ? `<ol>${steps}</ol>` : '<p class="k" style="margin:0">まだ手順がありません。</p>'}</div>
+    ${partPanel(p, canEdit)}
+    <details class="setd cs-steps"><summary>作り方(${(p.steps || []).length}手順)</summary>${(p.steps || []).length ? `<ol>${steps}</ol>` : '<p class="k" style="margin:0">まだ手順がありません。「編集する」から入力できます。</p>'}</details>
     <details class="setd"><summary>その他の設定(提供方法・税率・単価が未登録の材料・組み合わせ・削除)</summary><div id="pdet-set"></div></details>`;
   bindStepImgs(box); bindPartPanel(box, p);
   if ($('pdet-cook')) $('pdet-cook').onclick = () => cookOpen(p.name, { f: prodN && p.pieces ? prodN / p.pieces : null });
