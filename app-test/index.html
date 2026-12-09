@@ -725,6 +725,7 @@ section.inR{animation:inR .12s ease-out}section.inL{animation:inL .12s ease-out}
   #side button.more svg{color:var(--ink-2)}
   #side .gap{flex:1}
   #side .who{font-size:13px;color:var(--ink-2);padding:10px 12px;border-top:1px solid var(--line-2)}
+/* 12/9 設定は下(お店の名前の上)にまとめる */#side .gap{order:1}#side button[data-tab="set"]{order:2;border-top:1px solid var(--line-2);border-radius:0;margin-top:4px}#side .who{order:3}
   nav{display:none}
   .wrap{max-width:none;margin:0 0 0 var(--sideW);padding:0 36px calc(48px + var(--cs,72px))}
   .wrap>section,.wrap>.state,.wrap>.foot,.appbar>div{max-width:1480px;margin-left:auto;margin-right:auto}
@@ -959,9 +960,9 @@ details.db-d>summary::-webkit-details-marker{display:none}
   body{font-size:17px}
   #side{gap:6px;padding:20px 14px}
   #side .sname{font-size:19px}
-  #side button{font-size:17px;min-height:52px;padding:12px 14px;border-radius:12px}
-  #side button svg{width:26px;height:26px;flex-basis:26px}
-  #side button.p{min-height:56px;font-size:18px}
+  #side button{font-size:15px;min-height:44px;padding:9px 12px;border-radius:10px}
+  #side button svg{width:22px;height:22px;flex-basis:22px}
+  #side button.p{min-height:46px;font-size:16px}
   .wrap{padding-left:28px;padding-right:28px}
   .btn{min-height:50px;font-size:16px;padding:0 22px}
   .btn.sm{min-height:44px;font-size:15px;padding:0 16px}
@@ -1405,6 +1406,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=272"></script>
+<script src="app.js?v=273"></script>
 </body>
 </html>
