@@ -662,7 +662,7 @@ const perm = k => !D || !D.me || !D.me.perms || !!D.me.perms[k];
 const SH = k => !!(D && (D.shelved || []).includes(k));
 // 見せる画面(12/8): メンバーごとに決める。null はすべて。ホーム・設定はいつも出す。取り込み一覧は撮影と一緒
 const VIEW = () => D && D.me && Array.isArray(D.me.view) ? D.me.view : null;
-const VIEW_TAB = { train: 'howto', stock: 'stock', mat: 'mat', today: '', set: '', home: '', more: '', shot: 'cam', sort: 'cam' };
+const VIEW_TAB = { proto: 'howto', train: 'howto', stock: 'stock', mat: 'mat', today: '', set: '', home: '', more: '', shot: 'cam', sort: 'cam' };
 const vOff = k => { const v = VIEW(); if (!v) return false; const x = k in VIEW_TAB ? VIEW_TAB[k] : k; return !!x && !v.includes(x); };
 // プランで使える機能(全プラン共通のものは常に true)
 const PL = f => !D || !D.plan || (D.plan.feats || []).includes(f);
@@ -766,7 +766,7 @@ function drawMembers(ms, plan, count) {
   box.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => { if (confirmOnce('mem' + b.dataset.remove, `もう一度押すと、${b.dataset.n}さんを削除します`)) act(+b.dataset.remove, 'remove'); });
 }
 // パンくず(パソコン): ホーム › 原価 › 栗万十
-const TABNAME = { train: 'スタッフ教育', today: 'ホーム', cost: '原価', label: '食品表示', mat: '材料', book: '帳簿', hyg: '衛生記録', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', set: '設定', cal: '予定', howto: '作り方' };
+const TABNAME = { proto: '新商品の試作', train: 'スタッフ教育', today: 'ホーム', cost: '原価', label: '食品表示', mat: '材料', book: '帳簿', hyg: '衛生記録', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', set: '設定', cal: '予定', howto: '作り方' };
 function setCrumb(parts) {
   const c = $('crumb'); if (!c) return;
   if (cur === 'today' && !parts) { c.hidden = true; return; }
@@ -886,6 +886,7 @@ function renderHero(q) {
 }
 // ---------- きょう: アイコンの並び ----------
 const IC = {
+  proto: '<path d="M9 3h6"/><path d="M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 14h9"/>',
   train: '<path d="M3 9.5 12 5l9 4.5-9 4.5z"/><path d="M7 11.5V16c1.4 1.3 3.1 2 5 2s3.6-.7 5-2v-4.5"/><path d="M21 9.5V15"/>',
   howto: '<path d="M9 6.5h11M9 12h11M9 17.5h7"/><circle cx="4.5" cy="6.5" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="4.5" cy="17.5" r="1.6"/>',
   cam: '<path d="M3.5 8.5h3.3l1.7-2.5h7l1.7 2.5h3.3v10.5h-17z"/><circle cx="12" cy="13.4" r="3.4"/>',
@@ -925,7 +926,7 @@ function frontKeys() {
 function renderMenu(q) {
   const low = ((D.stock || {}).items || []).filter(x => x.low).length, up = unpaid().length;
   const items0 = [
-    ['cam', '撮影', openCamera, 0, 'p'], ...(CF ? [['sort', '取り込み一覧', sortOpen, (SORT || []).filter(x => x.state === '聞く' || x.state === '確かめ').length, (SORT || []).filter(x => x.state === '聞く').length]] : []), ['cost', '原価', () => show('cost')], ['label', sellFace() ? 'アレルゲン' : '食品表示', () => show('label')], ['howto', '作り方', () => show('howto')], ...(PL('training') ? [['train', 'スタッフ教育', () => show('train')]] : []), ['mat', '材料', () => { matF = 'all'; show('mat'); }],
+    ['cam', '撮影', openCamera, 0, 'p'], ...(CF ? [['sort', '取り込み一覧', sortOpen, (SORT || []).filter(x => x.state === '聞く' || x.state === '確かめ').length, (SORT || []).filter(x => x.state === '聞く').length]] : []), ['cost', '原価', () => show('cost')], ['label', sellFace() ? 'アレルゲン' : '食品表示', () => show('label')], ['howto', '作り方', () => show('howto')], ...(PL('training') ? [['train', 'スタッフ教育', () => show('train')]] : []), ...(PL('proto') && !isSharedDev() && (perm('recipe') || (D.me && D.me.owner)) ? [['proto', '新商品の試作', () => show('proto')]] : []), ['mat', '材料', () => { matF = 'all'; show('mat'); }],
     ...(SH('stock') ? [] : [['stock', '在庫', () => { matF = 'low'; show('mat'); }, low]]), ['hyg', '衛生', () => show('hyg'), hygMissing().length, hygMissing().length], ['book', '帳簿', () => show('book'), up], ['ws', '卸', () => show('ws')], ...(orderOn() ? [['order', '発注書', () => openOrder(), ((D.order || {}).sups || []).reduce((a, x) => a + (x.lowN || 0), 0)]] : []), ['ct', '仕入先・卸先', () => show('ct')], ...(evOn() ? [['ev', '出店', () => show('ev'), evWarns().length, evWarns().filter(d => d.warn === 'out').length]] : []), ...(SH('post') ? [] : [['post', '発信', () => show('post')]]), ['sales', '商品分析', () => show('sales')], ...(SH('cal') ? [] : [['cal', '予定', () => show('cal'), (D.events || []).filter(e => dayDiff(e.date) === 0).length]])];
   // 前に出すのは、よく使う入口だけ。ほかは「その他の機能」にしまう(消さない)。スタッフは4つ
   const F = new Set(frontKeys()), vis = x => !(tabLocked(x[0]) || SH(x[0]) || vOff(x[0]));
@@ -951,7 +952,7 @@ function renderMenu(q) {
     p.querySelectorAll('[data-sub]').forEach(x => x.onclick = () => { pgPick[t] = x.dataset.sub; store.set('pg:' + t, pgPick[t]); p.remove(); it[2](); });
   });
   // パソコンの広い画面では、同じメニューを左に縦に並べる
-  const TAB = { train: 'train', cost: 'cost', howto: 'howto', label: 'label', mat: 'mat', hyg: 'hyg', book: 'book', ws: 'ws', ct: 'ct', post: 'post', sales: 'sales', cal: 'cal', ev: 'ev' };
+  const TAB = { proto: 'proto', train: 'train', cost: 'cost', howto: 'howto', label: 'label', mat: 'mat', hyg: 'hyg', book: 'book', ws: 'ws', ct: 'ct', post: 'post', sales: 'sales', cal: 'cal', ev: 'ev' };
   const all = [['home', 'ホーム', () => show('today'), 0, 0, 'today']].concat(items.map(x => [x[0], x[1], x[2], x[3] || 0, x[4] || 0, TAB[x[0]] || '']), [['set', '設定', () => show('set'), 0, 0, 'set']]);
   const side = $('side');
   side.innerHTML = `<div class="sname"><i></i>${esc(D.shop)}<small>${esc($('date').textContent)}</small></div>` + all.map(([k, l, , b, w, t], i) => tabLocked(k) || SH(k) || vOff(k) ? '' : `<button type="button" data-i="${i}" data-tab="${t}" class="${w === 'p' ? 'p' : k === 'more' ? 'more' : ''}" style="--c:var(--c-${k})"${t && t === cur ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>${l}${b ? `<span class="badge">${b}</span>` : ''}</button>`+(PAGE_GROUPS[t] && t !== 'today' ? `<div class="sside" data-for="${t}"${t === cur ? '' : ' hidden'}>${(pgLive[t] || PAGE_GROUPS[t].map(g => g[0])).map(n => `<button type="button" data-sside="${esc(n)}" data-st="${t}"${pgPick[t] === n && t === cur ? ' aria-current="true"' : ''}>${esc(n)}</button>`).join('')}</div>` : '')).join('');
@@ -3286,6 +3287,91 @@ function taxHtml(r) {
     <p class="k">科目はピタット原価の案です。請求書の原本と合わせてご確認ください。</p>`;
 }
 
+// ================= 12/9 新商品の試作(プロ) =================
+// 一覧 → 1つの試作(回を並べて比べる・今の回を直す)。原価は、そのときの材料の単価で計算し直す
+let PT = null, PTI = null, ptN = 0, ptF = 'all', ptLoading = false;
+const PT_UNITS = ['g', 'kg', 'ml', 'L', '個', '枚', '本', '袋', '大さじ', '小さじ'];
+async function ptLoad(quiet) {
+  if (!PL('proto')) { PT = null; return; }
+  ptLoading = true; let r; try { r = await api({ kind: 'app_proto', op: 'list' }).catch(() => null); } finally { ptLoading = false; }
+  PT = r && r.ok ? r : { error: (r && r.error) || '読み込めませんでした', items: [] };
+  if (!quiet) renderProto();
+}
+const ptTag = st => `<span class="pill ${st === '商品化' ? 'ok' : st === '見送り' ? 'gray' : 'warn'}">${esc(st)}</span>`;
+const ptDay = t => t ? new Date(t).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : '';
+function ptPhoto(el) {   // 写真は後から読み込む
+  el.querySelectorAll('[data-ptimg]').forEach(async b => { const id = b.dataset.ptimg; if (!id) return; const src = await tagImgSrc(id); if (src) b.innerHTML = `<img alt="" src="${src}" style="width:100%;height:100%;object-fit:cover">`; });
+}
+function renderProto() {
+  const box = $('proto-box'); if (!box) return;
+  if (!PL('proto')) { box.innerHTML = `<div class="card"><b>新商品の試作</b> <span class="pill gray">プロプラン</span><p class="k" style="margin:6px 0 0">試作の配合・写真・記録を回ごとに残し、原価・原価率・アレルゲンを並べて比べられます。決まった配合は、そのまま商品として登録できます。</p></div>`; return; }
+  if (!PT) { box.innerHTML = '<p class="k">読み込んでいます…</p>'; if (!ptLoading) ptLoad(); return; }
+  if (PT.error) { box.innerHTML = `<div class="card"><p class="k">${esc(PT.error)}</p></div>`; return; }
+  if (PTI) { ptDraw(); return; }
+  const items = PT.items || [], cnt = st => items.filter(x => x.st === st).length;
+  const list = items.filter(x => ptF === 'all' || x.st === ptF);
+  box.innerHTML = `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><input id="pt-new-name" placeholder="試作の名前" maxlength="40" style="flex:1;min-width:160px"><button class="btn" type="button" id="pt-new">新しい試作</button></div></div>
+    <div class="seg" id="pt-f" style="flex-wrap:wrap;justify-content:flex-start">${[['all', 'すべて', items.length], ['試作中', '試作中', cnt('試作中')], ['商品化', '商品化', cnt('商品化')], ['見送り', '見送り', cnt('見送り')]].map(([k, l, n]) => `<button type="button" data-v="${k}" aria-pressed="${ptF === k}">${l} ${n}</button>`).join('')}</div>
+    ${list.length ? `<div class="pt-grid">${list.map(x => `<button type="button" class="pt-card" data-pt="${esc(x.id)}"><div class="pt-ph" data-ptimg="${esc(x.photo || '')}">${x.photo ? '' : '写真なし'}</div><div class="pt-in"><b>${esc(x.name)}</b><div>${ptTag(x.st)} <span class="k">第${x.n}回・${ptDay(x.lastAt)}</span></div>${PT.cost && x.per != null ? `<div class="k">1個 ${yen1(x.per)}${x.rate != null ? `/原価率 ${x.rate}%` : ''}</div>` : ''}${x.st === '商品化' && x.product ? `<div class="k">商品「${esc(x.product)}」</div>` : x.memo ? `<div class="k pt-memo">${esc(x.memo)}</div>` : ''}</div></button>`).join('')}</div>` : `<div class="card"><p class="k" style="margin:0">${items.length ? 'この区分の試作はありません。' : '試作はまだありません。名前を入れて「新しい試作」を押してください。'}</p></div>`}`;
+  $('pt-new').onclick = async () => {
+    const nm = $('pt-new-name').value.trim(); if (!nm) { toast('試作の名前を入力してください', 'ng'); return; }
+    const r = await api({ kind: 'app_proto', op: 'new', title: nm }); if (!r.ok) { toast(r.error || '作れませんでした', 'ng'); return; }
+    PT.items = r.items; PTI = r.item; ptN = 1; toast(r.msg, 'ok'); renderProto(); window.scrollTo(0, 0);
+  };
+  box.querySelectorAll('#pt-f [data-v]').forEach(b => b.onclick = () => { ptF = b.dataset.v; renderProto(); });
+  box.querySelectorAll('[data-pt]').forEach(b => b.onclick = async () => { const r = await api({ kind: 'app_proto', op: 'get', id: b.dataset.pt }); if (!r.ok) { toast(r.error || '開けませんでした', 'ng'); return; } PTI = r.item; ptN = PTI.rounds.length; renderProto(); window.scrollTo(0, 0); });
+  ptPhoto(box);
+}
+// 1つの試作: 回のカード → 並べて比べる表 → 今の回を直す
+function ptDraw() {
+  const box = $('proto-box'), it = PTI, R = it.rounds, cur = R[ptN - 1] || R[R.length - 1], cost = PT.cost, own = PT.owner, made = it.st === '商品化';
+  // 材料の名前は、出てきた順に1行ずつ
+  const names = []; R.forEach(r => r.ings.forEach(g => { if (!names.includes(g[0])) names.push(g[0]); }));
+  const q = (r, nm) => { const g = r.ings.find(x => x[0] === nm); return g ? `${g[1]}${g[2]}` : '—'; };
+  const cell = (i, v, pv) => `<td class="${i > 0 && v !== pv ? 'pt-chg' : ''}${i === ptN - 1 ? ' pt-cur' : ''}">${v}</td>`;
+  const row = (label, f) => `<tr><td>${label}</td>${R.map((r, i) => cell(i, f(r), i ? f(R[i - 1]) : null)).join('')}</tr>`;
+  const per = r => r.calc.per != null ? yen1(r.calc.per) : '—';
+  box.innerHTML = `<p style="margin:0 0 8px"><button class="btn ghost sm" type="button" id="pt-back">試作の一覧へ</button></p>
+    <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><h2 style="margin:0;font-size:20px">${esc(it.name)}</h2>${ptTag(it.st)}${made ? `<span class="k">商品「${esc(it.product)}」として登録済み</span>` : ''}</div>
+      <div class="ask" style="margin:10px 0 0;flex-wrap:wrap">${made ? '' : `<button class="btn" type="button" id="pt-next">第${ptN}回をもとに第${R.length + 1}回を作る</button>`}${own && !made ? '<button class="btn ghost" type="button" id="pt-make">商品にする</button>' : ''}${made ? '' : `<button class="btn ghost" type="button" id="pt-st">${it.st === '見送り' ? '試作中に戻す' : '見送りにする'}</button>`}<button class="btn ghost" type="button" id="pt-rn">名前を変える</button></div></div>
+    <div class="pt-rounds">${R.map((r, i) => `<button type="button" class="pt-rd${i === ptN - 1 ? ' on' : ''}" data-rn="${i + 1}"><div class="pt-ph" data-ptimg="${esc(r.img || '')}">${r.img ? '' : '写真なし'}</div><div class="pt-in"><b>第${i + 1}回</b> <span class="k">${ptDay(r.at)}${r.by ? '・' + esc(r.by) : ''}</span>${r.memo ? `<div class="k pt-memo">${esc(r.memo)}</div>` : ''}</div></button>`).join('')}</div>
+    <div class="card"><h3 style="margin:0 0 8px">回ごとの比較</h3><div style="overflow-x:auto"><table class="ptab pt-tab"><thead><tr><th>材料</th>${R.map((r, i) => `<th class="${i === ptN - 1 ? 'pt-cur' : ''}">第${i + 1}回</th>`).join('')}</tr></thead><tbody>
+      ${names.map(nm => row(esc(nm), r => q(r, nm))).join('') || `<tr><td colspan="${R.length + 1}" class="k">配合はまだ入っていません</td></tr>`}
+      ${row('<b>できる数</b>', r => r.pieces ? r.pieces + '個' : '—')}
+      ${row('総重量', r => r.calc.grams ? r.calc.grams.toLocaleString('ja-JP') + 'g' : '—')}
+      ${cost ? row('<b>1個の原価</b>', per) + row('売価(税込)', r => r.price ? yen(r.price) : '—') + row('原価率', r => r.calc.rate != null ? r.calc.rate + '%' : '—') + (R.some(r => r.calc.guide) ? row(`売価の目安(原価率${esc(String((R.find(r => r.calc.target) || { calc: {} }).calc.target || ''))}%)`, r => r.calc.guide ? yen(r.calc.guide) : '—') : '') : ''}
+      ${row('アレルゲン', r => r.calc.allergens.length ? esc(r.calc.allergens.join('・')) : '—')}
+    </tbody></table></div><p class="k" style="margin:6px 0 0">前の回から変わった所に色を付けています。${cost ? '原価は、今の材料の単価で計算し直しています。' : ''}${cur.calc.unknown.length ? `<br>単価や重さが未登録の材料: ${esc(cur.calc.unknown.join('、'))}(材料の画面で登録すると、原価に入ります)` : ''}</p></div>
+    <div class="card"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">第${ptN}回の配合</h3><span class="k">${ptDay(cur.at)}</span></div>
+      <datalist id="pt-mats">${(PT.mats || []).map(m => `<option value="${esc(m)}">`).join('')}</datalist><datalist id="pt-units">${PT_UNITS.map(u => `<option value="${u}">`).join('')}</datalist>
+      <div id="pt-ings">${(cur.ings.length ? cur.ings : [['', '', 'g']]).map(g => ptIngRow(g, made)).join('')}</div>
+      ${made ? '' : '<button class="btn ghost sm" type="button" id="pt-add" style="margin-top:6px">材料を足す</button>'}
+      <div class="pt-form"><label>できる数<input id="pt-pieces" inputmode="numeric" value="${cur.pieces || ''}" placeholder="例: 8"${made ? ' disabled' : ''}></label>${cost ? `<label>売価(税込)<input id="pt-price" inputmode="numeric" value="${cur.price || ''}" placeholder="円"${made ? ' disabled' : ''}></label>` : ''}</div>
+      <label class="pt-memo-in">ひと言の記録<textarea id="pt-memo" rows="2" maxlength="300" placeholder="味・食感・焼き色など"${made ? ' disabled' : ''}>${esc(cur.memo || '')}</textarea></label>
+      <div class="ask" style="margin:8px 0 0;flex-wrap:wrap">${made ? '' : '<button class="btn" type="button" id="pt-save">保存する</button>'}<button class="btn ghost" type="button" id="pt-img">${cur.img ? '写真を撮り直す' : '写真を付ける'}</button>${own && R.length > 1 && !made ? '<button class="btn ghost" type="button" id="pt-delr">この回を削除</button>' : ''}${own && R.length === 1 ? '<button class="btn ghost" type="button" id="pt-del">試作を削除</button>' : ''}</div></div>`;
+  const set = r => { if (!r.ok) { toast(r.error || 'できませんでした', 'ng'); return false; } if (r.items) PT.items = r.items; if (r.item) PTI = r.item; if (r.msg) toast(r.msg, 'ok'); return true; };
+  $('pt-back').onclick = () => { PTI = null; renderProto(); window.scrollTo(0, 0); };
+  box.querySelectorAll('[data-rn]').forEach(b => b.onclick = () => { ptN = Number(b.dataset.rn); ptDraw(); });
+  const gather = () => [...box.querySelectorAll('.pt-ing')].map(x => [x.querySelector('[data-k=n]').value.trim(), x.querySelector('[data-k=q]').value.trim(), x.querySelector('[data-k=u]').value.trim() || 'g']).filter(x => x[0]);
+  const save = async quiet => { const b = { kind: 'app_proto', op: 'save', id: it.id, n: ptN, ings: gather(), pieces: $('pt-pieces').value, memo: $('pt-memo').value }; if ($('pt-price')) b.price = $('pt-price').value; const r = await api(b); if (quiet && r.ok) r.msg = ''; return set(r); };
+  if ($('pt-save')) $('pt-save').onclick = async () => { if (await save()) ptDraw(); };
+  if ($('pt-add')) $('pt-add').onclick = () => { $('pt-ings').insertAdjacentHTML('beforeend', ptIngRow(['', '', 'g'])); ptIngBind(); };
+  ptIngBind();
+  if ($('pt-next')) $('pt-next').onclick = async () => { if (!(await save(true))) return; const r = await api({ kind: 'app_proto', op: 'next', id: it.id, n: ptN }); if (set(r)) { ptN = PTI.rounds.length; ptDraw(); window.scrollTo(0, 0); } };
+  if ($('pt-st')) $('pt-st').onclick = async () => { if (set(await api({ kind: 'app_proto', op: 'st', id: it.id, st: it.st === '見送り' ? '試作中' : '見送り' }))) ptDraw(); };
+  $('pt-rn').onclick = () => { openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">試作の名前</h2><input id="pt-rn-in" maxlength="40" value="${esc(it.name)}" style="width:100%"><div class="ask"><button class="btn" type="button" id="pt-rn-ok">変更する</button></div>`); $('pt-rn-ok').onclick = async () => { if (set(await api({ kind: 'app_proto', op: 'name', id: it.id, title: $('pt-rn-in').value }))) { closeSheet(); ptDraw(); } }; };
+  if ($('pt-make')) $('pt-make').onclick = () => {
+    openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">商品にする</h2><p class="k">第${ptN}回の配合で商品を登録します。原価・食品表示の下書き・値札は、商品の画面から確認できます。試作の記録は残ります。</p><label>商品の名前<input id="pt-mk-in" maxlength="40" value="${esc(it.name)}" style="width:100%"></label><div class="ask"><button class="btn" type="button" id="pt-mk-ok">第${ptN}回の配合で登録する</button></div>`);
+    $('pt-mk-ok').onclick = async () => { if (!(await save(true))) return; const r = await api({ kind: 'app_proto', op: 'make', id: it.id, n: ptN, title: $('pt-mk-in').value }); if (!set(r)) return; closeSheet(); if (r.data) { D = r.data; renderAll(); } ptDraw(); };
+  };
+  const img = $('pt-img'); if (img) img.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = async () => { const fl = inp.files[0]; if (!fl) return; try { const img64 = await shrinkStep(fl); const r = await api({ kind: 'app_img', proto: it.id, n: ptN, image: img64, type: 'image/jpeg' }); if (!r.ok) { toast(r.error || '保存できませんでした', 'ng'); return; } const g = await api({ kind: 'app_proto', op: 'get', id: it.id }); if (set(g)) { toast('写真を付けました', 'ok'); ptDraw(); } } catch (e) { toast(e.message || '写真を読み込めませんでした', 'ng'); } }; inp.click(); };
+  if ($('pt-delr')) twice($('pt-delr'), 'もう一度押すと、この回を削除します', async () => { if (set(await api({ kind: 'app_proto', op: 'del', id: it.id, n: ptN }))) { ptN = Math.min(ptN, PTI.rounds.length); ptDraw(); } });
+  if ($('pt-del')) twice($('pt-del'), 'もう一度押すと、試作を削除します', async () => { const r = await api({ kind: 'app_proto', op: 'del', id: it.id }); if (set(r)) { PTI = null; renderProto(); } });
+  ptPhoto(box);
+}
+function ptIngRow(g, lock) { return `<div class="pt-ing"><input data-k="n" list="pt-mats" value="${esc(g[0] || '')}" placeholder="材料"${lock ? ' disabled' : ''}><input data-k="q" inputmode="decimal" value="${esc(String(g[1] ?? ''))}" placeholder="分量"${lock ? ' disabled' : ''}><input data-k="u" list="pt-units" value="${esc(g[2] || 'g')}"${lock ? ' disabled' : ''}>${lock ? '' : '<button type="button" class="btn ghost sm" data-k="x" aria-label="この材料を外す">外す</button>'}</div>`; }
+function ptIngBind() { document.querySelectorAll('.pt-ing [data-k=x]').forEach(b => b.onclick = () => { const r = b.closest('.pt-ing'); if (document.querySelectorAll('.pt-ing').length > 1) r.remove(); else r.querySelectorAll('input').forEach(i => { i.value = i.dataset.k === 'u' ? 'g' : ''; }); }); }
+
 // ================= 12/8 共用タブレット(お店に1台) =================
 // 記録する人: 名前の一覧から押すだけ。3分操作がなければ、次の記録のときにもう一度聞く
 function pickActor() {
@@ -3696,10 +3782,10 @@ function renderAllInner() {
 }
 
 // ---------- タブ ----------
-const tabs = ['today', 'hyg', 'sales', 'cost', 'howto', 'train', 'label', 'mat', 'book', 'ws', 'ev', 'ct', 'post', 'cal', 'set'];
+const tabs = ['today', 'hyg', 'sales', 'cost', 'howto', 'train', 'proto', 'label', 'mat', 'book', 'ws', 'ev', 'ct', 'post', 'cal', 'set'];
 let cur = 'today';
 // ---------- この画面についてご意見を送る(迷った所を集めて、画面を直す) ----------
-const SCREEN_NAME = { train: 'スタッフ教育', today: 'ホーム', cost: '原価', label: '表示', howto: '作り方', mat: '材料', hyg: '衛生', book: '帳簿', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', cal: '予定', set: '設定' };
+const SCREEN_NAME = { proto: '新商品の試作', train: 'スタッフ教育', today: 'ホーム', cost: '原価', label: '表示', howto: '作り方', mat: '材料', hyg: '衛生', book: '帳簿', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', cal: '予定', set: '設定' };
 function stuckBind() {
   const box = $('stuck'); if (!box || !CF || box.dataset.b) return; box.dataset.b = 1; box.hidden = false;
   const f = $('stuck-f'), b = $('stuck-b');
@@ -3727,6 +3813,7 @@ function show(t, quiet, keep) {
   if (t === 'book' && NP && !noMoney()) npLoad(npDate, true);
   if (t === 'hyg') eduLoad();
   if (t === 'howto' && PL('training') && !trQuiz) trLoad(true);
+  if (t === 'proto') { if (PL('proto')) { PTI = null; ptLoad(); } renderProto(); }
   if (t === 'train') { if (PL('training') && !trQuiz) { trPerson = null; trLoad(); } renderTrain(); }   // 撮った写真が候補に増えているかもしれないので、帳簿を開くたびに読み直す
   if (t === 'label' && labelStale) renderLabel();
   tabs.forEach(x => { const el = $('t-' + x); el.hidden = x !== t; el.classList.remove('inR', 'inL'); });
