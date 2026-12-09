@@ -5350,19 +5350,19 @@ function renderPost() {
   };
 }
 
-// ---------- 右下に座るキャラ:ふだんはお茶を持って座り、ときどきしぐさ。押すと会話が開く ----------
-const PACK = 'robot';   // キャラはロボット1つ(2026-10-23。たぬき・オペレーターはしまった)
+// ---------- 右下の相談ボタン:押すと会話が開く(12/9 AIキャラクターはやめ、吹き出しの記号だけにした) ----------
+const PACK = 'robot';
 // ロボットとオペレーターは丸い顔の絵(動きは小さくうなずくだけ)。たぬきはLINE絵文字のコマで動く
 const STILL = PACK !== 'tanuki', FACE = { robot: 'robot', op: 'operator' }[PACK];
 const ROLE = { greet: '1', heart: '3', clap: '7', point: '10', surprise: '12', think: '13', tea: '19', walk: '20', sleepy: '23', sleep: '24' };
 const ch = $('chara'), say = $('say'), CS = () => ch.offsetWidth || 72;
 let busy = false, talkT = null; const anim = { gen: 0, t: null };
-function faceUrl(smile) { return PACK === 'op' ? 'url(operator.webp?v=1)' : `url(${FACE}${smile ? '_smile' : ''}.svg?v=1)`; }
+const ASK_ICON = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#2F5D50"/><path d="M19 19h26a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5H31l-8 7v-7h-4a5 5 0 0 1-5-5V24a5 5 0 0 1 5-5z" fill="#fff"/><circle cx="24.5" cy="31" r="2.4" fill="#2F5D50"/><circle cx="32" cy="31" r="2.4" fill="#2F5D50"/><circle cx="39.5" cy="31" r="2.4" fill="#2F5D50"/></svg>') + '")';
+function faceUrl() { return ASK_ICON; }
 function play(r, loop = true, speed = 1.3) {
   if (STILL) {
-    const smile = ['greet', 'heart', 'clap'].includes(r); ch.style.backgroundImage = faceUrl(smile);
-    ch.classList.remove('nod'); void ch.offsetWidth; ch.classList.add('nod');
-    return new Promise(res => setTimeout(res, smile ? 1600 : 900));
+    ch.style.backgroundImage = faceUrl();   // 動きはつけない
+    return Promise.resolve();
   }
   const e = window.EMOJI && EMOJI[PACK][ROLE[r]]; if (!e) return Promise.resolve();
   clearTimeout(anim.t); const g = ++anim.gen; let f = 0; ch.style.backgroundImage = `url(${e.src})`;
