@@ -662,7 +662,7 @@ const perm = k => !D || !D.me || !D.me.perms || !!D.me.perms[k];
 const SH = k => !!(D && (D.shelved || []).includes(k));
 // 見せる画面(12/8): メンバーごとに決める。null はすべて。ホーム・設定はいつも出す。取り込み一覧は撮影と一緒
 const VIEW = () => D && D.me && Array.isArray(D.me.view) ? D.me.view : null;
-const VIEW_TAB = { train: 'howto', stock: 'stock', mat: 'mat', today: '', set: '', home: '', more: '', shot: 'cam', sort: 'cam' };
+const VIEW_TAB = { proto: 'howto', train: 'howto', stock: 'stock', mat: 'mat', today: '', set: '', home: '', more: '', shot: 'cam', sort: 'cam' };
 const vOff = k => { const v = VIEW(); if (!v) return false; const x = k in VIEW_TAB ? VIEW_TAB[k] : k; return !!x && !v.includes(x); };
 // プランで使える機能(全プラン共通のものは常に true)
 const PL = f => !D || !D.plan || (D.plan.feats || []).includes(f);
@@ -766,7 +766,7 @@ function drawMembers(ms, plan, count) {
   box.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => { if (confirmOnce('mem' + b.dataset.remove, `もう一度押すと、${b.dataset.n}さんを削除します`)) act(+b.dataset.remove, 'remove'); });
 }
 // パンくず(パソコン): ホーム › 原価 › 栗万十
-const TABNAME = { train: 'スタッフ教育', today: 'ホーム', cost: '原価', label: '食品表示', mat: '材料', book: '帳簿', hyg: '衛生記録', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', set: '設定', cal: '予定', howto: '作り方' };
+const TABNAME = { proto: '新商品の試作', train: 'スタッフ教育', today: 'ホーム', cost: '原価', label: '食品表示', mat: '材料', book: '帳簿', hyg: '衛生記録', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', set: '設定', cal: '予定', howto: '作り方' };
 function setCrumb(parts) {
   const c = $('crumb'); if (!c) return;
   if (cur === 'today' && !parts) { c.hidden = true; return; }
@@ -886,6 +886,7 @@ function renderHero(q) {
 }
 // ---------- きょう: アイコンの並び ----------
 const IC = {
+  proto: '<path d="M9 3h6"/><path d="M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 14h9"/>',
   train: '<path d="M3 9.5 12 5l9 4.5-9 4.5z"/><path d="M7 11.5V16c1.4 1.3 3.1 2 5 2s3.6-.7 5-2v-4.5"/><path d="M21 9.5V15"/>',
   howto: '<path d="M9 6.5h11M9 12h11M9 17.5h7"/><circle cx="4.5" cy="6.5" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="4.5" cy="17.5" r="1.6"/>',
   cam: '<path d="M3.5 8.5h3.3l1.7-2.5h7l1.7 2.5h3.3v10.5h-17z"/><circle cx="12" cy="13.4" r="3.4"/>',
@@ -925,7 +926,7 @@ function frontKeys() {
 function renderMenu(q) {
   const low = ((D.stock || {}).items || []).filter(x => x.low).length, up = unpaid().length;
   const items0 = [
-    ['cam', '撮影', openCamera, 0, 'p'], ...(CF ? [['sort', '取り込み一覧', sortOpen, (SORT || []).filter(x => x.state === '聞く' || x.state === '確かめ').length, (SORT || []).filter(x => x.state === '聞く').length]] : []), ['cost', '原価', () => show('cost')], ['label', sellFace() ? 'アレルゲン' : '食品表示', () => show('label')], ['howto', '作り方', () => show('howto')], ...(PL('training') ? [['train', 'スタッフ教育', () => show('train')]] : []), ['mat', '材料', () => { matF = 'all'; show('mat'); }],
+    ['cam', '撮影', openCamera, 0, 'p'], ...(CF ? [['sort', '取り込み一覧', sortOpen, (SORT || []).filter(x => x.state === '聞く' || x.state === '確かめ').length, (SORT || []).filter(x => x.state === '聞く').length]] : []), ['cost', '原価', () => show('cost')], ['label', sellFace() ? 'アレルゲン' : '食品表示', () => show('label')], ['howto', '作り方', () => show('howto')], ...(PL('training') ? [['train', 'スタッフ教育', () => show('train')]] : []), ...(PL('proto') && !isSharedDev() && (perm('recipe') || (D.me && D.me.owner)) ? [['proto', '新商品の試作', () => show('proto')]] : []), ['mat', '材料', () => { matF = 'all'; show('mat'); }],
     ...(SH('stock') ? [] : [['stock', '在庫', () => { matF = 'low'; show('mat'); }, low]]), ['hyg', '衛生', () => show('hyg'), hygMissing().length, hygMissing().length], ['book', '帳簿', () => show('book'), up], ['ws', '卸', () => show('ws')], ...(orderOn() ? [['order', '発注書', () => openOrder(), ((D.order || {}).sups || []).reduce((a, x) => a + (x.lowN || 0), 0)]] : []), ['ct', '仕入先・卸先', () => show('ct')], ...(evOn() ? [['ev', '出店', () => show('ev'), evWarns().length, evWarns().filter(d => d.warn === 'out').length]] : []), ...(SH('post') ? [] : [['post', '発信', () => show('post')]]), ['sales', '商品分析', () => show('sales')], ...(SH('cal') ? [] : [['cal', '予定', () => show('cal'), (D.events || []).filter(e => dayDiff(e.date) === 0).length]])];
   // 前に出すのは、よく使う入口だけ。ほかは「その他の機能」にしまう(消さない)。スタッフは4つ
   const F = new Set(frontKeys()), vis = x => !(tabLocked(x[0]) || SH(x[0]) || vOff(x[0]));
@@ -951,7 +952,7 @@ function renderMenu(q) {
     p.querySelectorAll('[data-sub]').forEach(x => x.onclick = () => { pgPick[t] = x.dataset.sub; store.set('pg:' + t, pgPick[t]); p.remove(); it[2](); });
   });
   // パソコンの広い画面では、同じメニューを左に縦に並べる
-  const TAB = { train: 'train', cost: 'cost', howto: 'howto', label: 'label', mat: 'mat', hyg: 'hyg', book: 'book', ws: 'ws', ct: 'ct', post: 'post', sales: 'sales', cal: 'cal', ev: 'ev' };
+  const TAB = { proto: 'proto', train: 'train', cost: 'cost', howto: 'howto', label: 'label', mat: 'mat', hyg: 'hyg', book: 'book', ws: 'ws', ct: 'ct', post: 'post', sales: 'sales', cal: 'cal', ev: 'ev' };
   const all = [['home', 'ホーム', () => show('today'), 0, 0, 'today']].concat(items.map(x => [x[0], x[1], x[2], x[3] || 0, x[4] || 0, TAB[x[0]] || '']), [['set', '設定', () => show('set'), 0, 0, 'set']]);
   const side = $('side');
   side.innerHTML = `<div class="sname"><i></i>${esc(D.shop)}<small>${esc($('date').textContent)}</small></div>` + all.map(([k, l, , b, w, t], i) => tabLocked(k) || SH(k) || vOff(k) ? '' : `<button type="button" data-i="${i}" data-tab="${t}" class="${w === 'p' ? 'p' : k === 'more' ? 'more' : ''}" style="--c:var(--c-${k})"${t && t === cur ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>${l}${b ? `<span class="badge">${b}</span>` : ''}</button>`+(PAGE_GROUPS[t] && t !== 'today' ? `<div class="sside" data-for="${t}"${t === cur ? '' : ' hidden'}>${(pgLive[t] || PAGE_GROUPS[t].map(g => g[0])).map(n => `<button type="button" data-sside="${esc(n)}" data-st="${t}"${pgPick[t] === n && t === cur ? ' aria-current="true"' : ''}>${esc(n)}</button>`).join('')}</div>` : '')).join('');
@@ -968,7 +969,7 @@ function bindStepImgs(box) {
     if (r.ok) { IMG_CACHE[id] = `data:${r.type};base64,${r.data}`; im.src = IMG_CACHE[id]; } else im.alt = '写真を表示できませんでした';
   });
 }
-// ---------- スタッフ教育(プロ・11/29、12/8 作り直し): 作り方とは別の画面。手順書の確認 → 理解度テスト → 単独作業の承認 ----------
+// ---------- スタッフ教育(プロ・11/29、12/8 作り直し、12/9 商品のテストをなくす): 商品は 手順書の確認 → 単独作業の承認。理解度テストは衛生とアレルゲンだけ ----------
 // 表示は「済」「未」だけ。店主はスタッフごとの習熟度、スタッフは次の対象と次に行う操作を1つだけ表示する。LINEの通知はしない
 let TR = null, trBusy = false, trQuiz = null, trLoading = false, trPerson = null;
 const TR_HK = '衛生とアレルゲン';
@@ -980,20 +981,22 @@ async function trLoad(quiet) {
 }
 const trTargets = () => [TR_HK].concat((TR.products || []).map(p => p.name));
 const trSt = (who, t) => ((TR.st[who] || {})[t]) || {};
-// 3段階: 手順書の確認(衛生とアレルゲンは手順書なし) → 理解度テスト → 単独作業の承認
-const trStep = (who, t) => { const s = trSt(who, t); return { read: t === TR_HK || !!(s.read || s.pass || s.ok), pass: !!(s.pass || s.ok), ok: !!s.ok, score: s.score || '' }; };
-const trNext = who => trTargets().find(t => !trStep(who, t).ok) || '';
+// 12/9 理解度テストは全体(衛生とアレルゲン)だけ。商品は 手順書の確認 → 単独作業の承認
+// 12/9 作り方が変わった商品(chg)は手順書の確認をやり直す。衛生とアレルゲンは1年で受け直し(due)
+const trStep = (who, t) => { const s = trSt(who, t), hk = t === TR_HK, rd = !s.chg && !!(s.read || s.pass || s.ok); return { read: hk || rd, pass: hk ? !!(s.pass || s.ok) && !s.due : rd, ok: !!s.ok, score: hk ? s.score || '' : '', chg: hk ? '' : s.chg || '', due: hk && !!s.due }; };
+const trNext = who => trTargets().find(t => { const x = trStep(who, t); return !(x.read && x.pass && x.ok); }) || '';
+const trFlag = st => (st.chg ? `<span class="pill warn">変更あり</span> ` : '') + (st.due ? `<span class="pill warn">受け直し</span> ` : '');
 const yn = v => v ? '<span class="tr-y">済</span>' : '<span class="tr-n">未</span>';
 function trStepsHtml(who, t) {
   const st = trStep(who, t), cur = !st.read ? 0 : !st.pass ? 1 : !st.ok ? 2 : 3;
   const box = (n, l, v) => `<div class="tr-step${v ? ' done' : n === cur ? ' now' : ''}"><b>${n + 1}</b>${l}<span>${v ? '済' : '未'}</span></div>`;
-  return `<div class="tr-steps">${t === TR_HK ? '' : box(0, '手順書の確認', st.read)}${box(1, '理解度テスト', st.pass)}${box(2, '単独作業の承認', st.ok)}</div>`;
+  return `<div class="tr-steps">${t === TR_HK ? box(1, '理解度テスト', st.pass) : box(0, '手順書の確認', st.read)}${box(2, '単独作業の承認', st.ok)}</div>`;
 }
 function trActionHtml(t) {
   const st = trStep(TR.me, t);
-  if (!st.read) return `<button class="btn" type="button" data-trread="${esc(t)}">手順書を確認する</button>`;
-  if (!st.pass) return `<button class="btn" type="button" data-trq="${esc(t)}">理解度テストを受ける(5問)</button>`;
-  if (!st.ok) return `<p class="k" style="margin:4px 0 0">理解度テストは合格です。店主の承認をお待ちください。</p>`;
+  if (!st.read) return `${st.chg ? `<p class="k" style="margin:4px 0 6px">${esc(st.chg)}に作り方が変更されました。変更後の手順書を確認してください。</p>` : ''}<button class="btn" type="button" data-trread="${esc(t)}">手順書を確認する</button>`;
+  if (!st.pass) return `${st.due ? '<p class="k" style="margin:4px 0 6px">前回の合格から1年がたちました。理解度テストを受け直してください。</p>' : ''}<button class="btn" type="button" data-trq="${esc(t)}">理解度テストを受ける(5問)</button>`;
+  if (!st.ok) return `<p class="k" style="margin:4px 0 0">${t === TR_HK ? '理解度テストは合格です。' : '手順書の確認は済みです。'}店主の承認をお待ちください。</p>`;
   return '';
 }
 function renderTrain() {
@@ -1011,10 +1014,10 @@ function renderTrain() {
   const T = trTargets(), N = T.length;
   if (TR.all && trPerson) { trPersonDraw(box); return; }
   if (TR.all) {
-    const hkPass = TR.people.filter(p => trStep(p.name, TR_HK).pass).length;
+    const hkPass = TR.people.filter(p => trStep(p.name, TR_HK).pass).length, flagN = nm => T.filter(t => { const x = trStep(nm, t); return x.chg || x.due; }).length;
     box.innerHTML = `<div class="card"><b style="font-size:18px">スタッフの習熟度</b><p class="k" style="margin:4px 0 0">単独作業の承認が済んだ商品の数です。押すと、商品ごとの状況と承認の操作を表示します。</p></div>
       ${TR.people.map(p => { const n = T.filter(t => trStep(p.name, t).ok).length, nx = trNext(p.name), wait = T.filter(t => { const x = trStep(p.name, t); return x.pass && !x.ok; }).length;
-        return `<div class="card tr-person" role="button" tabindex="0" data-trp="${esc(p.name)}"><span class="tr-av">${esc(p.name.slice(0, 1))}</span><div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.nameOnly ? ' <span class="k">名前のみ登録</span>' : ''}<div class="tr-bar"><i style="width:${Math.round(n / N * 100)}%"></i></div><span class="k">単独作業 済 ${n}/${N}${nx ? ` ・ 次の対象 ${esc(nx)}` : ''}</span>${wait ? `<div><span class="pill warn">承認待ち ${wait}</span></div>` : ''}</div></div>`; }).join('')}
+        return `<div class="card tr-person" role="button" tabindex="0" data-trp="${esc(p.name)}"><span class="tr-av">${esc(p.name.slice(0, 1))}</span><div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.nameOnly ? ' <span class="k">名前のみ登録</span>' : ''}<div class="tr-bar"><i style="width:${Math.round(n / N * 100)}%"></i></div><span class="k">単独作業 済 ${n}/${N}${nx ? ` ・ 次の対象 ${esc(nx)}` : ''}</span>${flagN(p.name) ? `<div><span class="pill warn">確認のやり直し ${flagN(p.name)}</span></div>` : ''}${wait ? `<div><span class="pill warn">承認待ち ${wait}</span></div>` : ''}</div></div>`; }).join('')}
       <div class="card"><div class="row"><span><b>${TR_HK}の理解度テスト</b> <span class="k">合格 ${hkPass}/${TR.people.length}名</span></span>${trStep(TR.me, TR_HK).pass ? '' : `<button class="btn sm" type="button" data-trq="${TR_HK}" style="white-space:nowrap">受ける</button>`}</div></div>`;
     box.querySelectorAll('[data-trp]').forEach(c => { const go = () => { trPerson = c.dataset.trp; renderTrain(); window.scrollTo(0, 0); }; c.onclick = go; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     trBindAct(box); return;
@@ -1024,7 +1027,7 @@ function renderTrain() {
   box.innerHTML = `${isSharedDev() ? `<div class="card"><div class="row"><span>受験者: <b>${esc(TR.me)}</b></span><button class="btn ghost sm" type="button" id="tr-chg">変更</button></div></div>` : ''}
     <div class="card"><b style="font-size:18px">${esc(TR.me)}さんの習熟度</b><p class="k" style="margin:4px 0 0">単独作業 済 ${T.filter(t => trStep(TR.me, t).ok).length}/${N}</p></div>
     ${nx ? `<div class="card"><span class="k">次の対象</span><div style="font-size:18px;font-weight:700;margin:2px 0 8px">${esc(nx)}</div>${trStepsHtml(TR.me, nx)}${trActionHtml(nx)}</div>` : '<div class="card"><p style="margin:0">すべての対象で、単独作業の承認が済んでいます。</p></div>'}
-    <div class="card">${T.map(t => { const st = trStep(TR.me, t); return `<div class="row tr-row"><span>${esc(t)}</span><span>${!st.ok && st.pass ? '<span class="k">承認待ち</span> ' : ''}${yn(st.ok)}${!st.ok && t !== nx ? ` <button class="btn ghost sm" type="button" data-trgo="${esc(t)}">開く</button>` : ''}</span></div>`; }).join('')}</div>`;
+    <div class="card">${T.map(t => { const st = trStep(TR.me, t); return `<div class="row tr-row"><span>${esc(t)}</span><span>${trFlag(st)}${!st.ok && st.pass ? '<span class="k">承認待ち</span> ' : ''}${yn(st.ok)}${(!st.ok || st.chg || st.due) && t !== nx ? ` <button class="btn ghost sm" type="button" data-trgo="${esc(t)}">開く</button>` : ''}</span></div>`; }).join('')}</div>`;
   if ($('tr-chg')) $('tr-chg').onclick = () => { SH_ACTOR = ''; TR = null; renderShared(); renderTrain(); };
   box.querySelectorAll('[data-trgo]').forEach(b => b.onclick = () => trOneDraw(b.dataset.trgo));
   trBindAct(box);
@@ -1039,9 +1042,9 @@ function trOneDraw(t) {
 function trPersonDraw(box) {
   const who = trPerson, T = trTargets(), me = who === TR.me;
   box.innerHTML = `<div class="card"><div class="row"><button class="btn ghost sm" type="button" id="tr-back">← 一覧に戻る</button><b style="font-size:18px">${esc(who)}</b><span></span></div>
-    ${T.map(t => { const st = trStep(who, t); return `<div class="tr-row"><div class="row"><b>${esc(t)}</b><span>${st.ok ? `<button class="btn ghost sm" type="button" data-trok="${esc(who)}" data-t="${esc(t)}" data-on="0">取り消す</button>` : `<button class="btn sm${st.pass ? '' : ' ghost'}" type="button" data-trok="${esc(who)}" data-t="${esc(t)}" data-on="1">承認する</button>`}</span></div>
-      <div class="k">${t === TR_HK ? '' : `手順書 ${yn(st.read)}　`}テスト ${yn(st.pass)}${st.score ? `(${esc(st.score)})` : ''}　承認 ${yn(st.ok)}${me && !st.pass ? `　<button class="btn ghost sm" type="button" data-trq="${esc(t)}">テストを受ける</button>` : ''}</div></div>`; }).join('')}
-    <p class="k" style="margin:10px 0 0">単独作業の承認は、一人で作業できると判断したときに行います。理解度テストに合格していなくても承認できます(名前のみ登録の方など)。</p></div>`;
+    ${T.map(t => { const st = trStep(who, t); return `<div class="tr-row"><div class="row"><b>${esc(t)}</b> ${trFlag(st)}<span>${st.ok ? `<button class="btn ghost sm" type="button" data-trok="${esc(who)}" data-t="${esc(t)}" data-on="0">取り消す</button>` : `<button class="btn sm${st.pass ? '' : ' ghost'}" type="button" data-trok="${esc(who)}" data-t="${esc(t)}" data-on="1">承認する</button>`}</span></div>
+      <div class="k">${t === TR_HK ? `テスト ${yn(st.pass)}${st.score ? `(${esc(st.score)})` : ''}` : `手順書 ${yn(st.read)}`}　承認 ${yn(st.ok)}${me && t === TR_HK && !st.pass ? `　<button class="btn ghost sm" type="button" data-trq="${esc(t)}">テストを受ける</button>` : ''}</div></div>`; }).join('')}
+    <p class="k" style="margin:10px 0 0">単独作業の承認は、一人で作業できると判断したときに行います。理解度テストは衛生とアレルゲンだけで、商品ごとのテストはありません。</p></div>`;
   $('tr-back').onclick = () => { trPerson = null; renderTrain(); };
   trBindAct(box);
 }
@@ -1053,7 +1056,7 @@ function trBindAct(box) {
 function trProdHtml(p) {
   if (!PL('training') || !TR || TR.error) return '';
   const st = trStep(TR.me, p.name);
-  return `<div class="tr-prod"><b>スタッフ教育</b><div class="ask" style="margin-top:6px;flex-wrap:wrap">${st.read ? '<span class="k">手順書の確認 済</span>' : `<button class="btn ghost sm" type="button" id="tr-read">手順書を確認しました</button>`}${st.pass ? '<span class="k">理解度テスト 済</span>' : `<button class="btn ghost sm" type="button" id="tr-q">理解度テストを受ける</button>`}</div></div>`;
+  return `<div class="tr-prod"><b>スタッフ教育</b><div class="ask" style="margin-top:6px;flex-wrap:wrap">${st.read ? '<span class="k">手順書の確認 済</span>' : `${st.chg ? `<span class="k">${esc(st.chg)}に作り方が変更されました。</span>` : ''}<button class="btn ghost sm" type="button" id="tr-read">手順書を確認しました</button>`}</div></div>`;
 }
 async function trAct(body, after) {
   if (trBusy) return; trBusy = true;
@@ -1136,14 +1139,14 @@ function renderHowto() {
   }
   const p = sel, canCost = !noMoney() && p.batch_cost != null;
   box.innerHTML = `<div class="card" style="grid-column:1/-1">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="howto-back">← 一覧に戻る</button><b style="font-size:18px">${esc(p.name)}</b><button class="btn" type="button" id="howto-cook" style="margin-left:auto">作る(厨房向けの表示)</button></div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="howto-back">← 一覧に戻る</button><b style="font-size:18px">${esc(p.name)}</b></div>
     <div class="set" style="margin-top:12px"><span class="k">仕込み量</span><input id="hq" inputmode="numeric" placeholder="例 60"><span class="k">${U}分</span><button class="btn ghost" type="button" id="hq-go">分量を計算</button></div><div id="hq-out"></div>
     ${(p.steps || []).length ? `<ol class="steps" style="margin-top:12px">${p.steps.map((st, si) => `<li>${esc(st)}${(p.simgs || [])[si] ? `<div><img class="stimg" data-img="${esc(p.simgs[si])}" alt="手順${si + 1}の写真"></div>` : ''}</li>`).join('')}</ol>` : '<p class="k" style="margin-top:12px">手順は登録されていません。' + (noMoney() ? '店主にご相談ください。' : '「原価」の商品画面から登録できます。') + '</p>'}${trProdHtml(p)}
   </div>`;
   $('howto-back').onclick = () => { howtoSel = null; renderHowto(); };
-  $('howto-cook').onclick = () => cookOpen(p.name);
+
   if ($('tr-read')) $('tr-read').onclick = () => trAct({ op: 'read', target: p.name });
-  if ($('tr-q')) $('tr-q').onclick = () => trStart(p.name);
+
   $('hq-go').onclick = () => {
     const n = +($('hq').value || 0), out = $('hq-out');
     if (!(n > 0)) { out.innerHTML = '<p class="k" style="margin:4px 0 0">製造数を入力してください。</p>'; return; }
@@ -1816,20 +1819,47 @@ function renderPdet() {
   const algs = p.label ? p.label.allergens : [];
   const matOf = r => D.materials.find(m => m.name === (r.which || r.name) || m.name === r.name || (m.aliases || []).includes(r.name));
   const qn = per ? `<span class="qn">${[1, per, 50, 100, 200].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b).map(v => `<button type="button" data-qn="${v}" class="${v === n ? 'on' : ''}">${v}${U}</button>`).join('')}<label><input type="number" id="qn-in" min="1" max="9999" inputmode="numeric" value="${n}" aria-label="個数">${U}分</label></span>` : `<span class="k">1仕込み分 ${p.batch_grams ? fq(p.batch_grams) : ''}<br>(「1${U}の重さ」を入力すると、個数で表示できます)</span>`;
-  const rows = p.rows.map((r, i) => {
+  const money = !noCost(), ppgOf = m => m && m.ppg ? '1kg ' + Math.round(m.ppg * 1000).toLocaleString() + '円' : m && m.ppu ? '1個 ' + m.ppu + '円' : '';
+  // 12/9 原価表の形(料理名・売値・原価・原価率/材料名・分量・原体価格・価格)。紙の原価表に近い大きさ
+  const rows = p.rows.map(r => {
     const m = matOf(r), al = m ? (m.allergens || []) : [];
-    const amt = r.grams == null ? `<b>${(Math.round(r.qty * f * 10) / 10)}<small>${esc(r.unit)}</small></b>` : `<b>${fq(r.grams * f).replace(/(kg|g)$/, '<small>$1</small>')}</b>`;
-    return `<div class="row"><span>${esc(r.name)}${r.src === 'part' ? ' <span class="k">仕込み品</span>' : ''}${al.length ? `<span class="alg">${al.map(esc).join('・')}</span>` : ''}${r.src === 'est' ? '<span class="est">仮</span>' : r.src === 'unknown' ? '<span class="est" style="color:var(--warn)">材料未登録</span>' : ''}</span>${amt}<span></span></div>`;
+    const amt = r.grams == null ? `${Math.round(r.qty * f * 10) / 10}${esc(r.unit)}` : fq(r.grams * f);
+    const note = r.src === 'part' ? '<span class="k">仕込み品</span>' : r.src === 'est' ? '<span class="cs-est">仮</span>' : r.src === 'unknown' ? '<span class="cs-est">未登録</span>' : '';
+    return `<tr><td>${esc(r.name)}${al.length ? `<span class="alg">${al.map(esc).join('・')}</span>` : ''}${note}</td><td class="n">${amt}</td>${money ? `<td class="u">${r.src === 'part' ? '仕込み品' : esc(ppgOf(m)) || '—'}</td><td class="n">${r.cost != null ? yen1(r.cost * f) : '—'}</td>` : ''}</tr>`;
   }).join('');
   const total = p.batch_grams ? fq(p.batch_grams * f) : '';
-  const steps = (p.steps || []).map((t, i) => `<li><span>${esc(t)}${(p.simgs || [])[i] ? `<div><img class="stimg" data-img="${esc(p.simgs[i])}" alt="手順${i + 1}の写真" style="max-width:220px;border-radius:8px;margin-top:6px"></div>` : ''}</span><span></span></li>`).join('');
-  box.innerHTML = `<div class="hd2"><h2>${esc(p.name)} <span class="k">${esc(p.part || p.cat || '')}</span></h2><div class="row" style="gap:8px;flex-wrap:wrap">${(() => { const u = lastUndo(); return u && u.kind === 'undo' && u.product === p.name ? `<button class="undo-btn" type="button" id="pdet-undo" title="元に戻す: ${esc(u.label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>元に戻す</span></button>` : ''; })()}${canEdit ? '<button class="btn" type="button" id="pdet-edit">編集する</button>' : ''}<button class="btn ghost" type="button" id="mk-open">レシピ票<span class="mkx">(製造モード)</span></button><button class="pdx" type="button" id="pdet-x" aria-label="閉じる">×</button></div></div>
-    <div class="rv"><div class="pic"><div class="img">${img ? `<img class="stimg" data-img="${esc(img)}" alt="${esc(p.name)}">` : esc(p.name)}</div><div class="cap">${p.kind === 'part' ? '仕込み品' : esc(p.cat || '分類なし')} ・ 1回の仕込み ${per ? per + U : (p.batch_grams ? fq(p.batch_grams) : '—')}${p.pw ? ` ・ 1${U} ${p.pw}g` : ''}</div><div class="btns"><button class="btn ghost sm" type="button" id="pdet-photo">写真を撮影・追加</button>${p.kind !== 'part' ? `<button class="btn ghost sm" type="button" id="pdet-label">食品表示</button>` : ''}</div></div>
-    <div class="ml"><div class="mh"><span>材料</span>${qn}</div>${rows}${total ? `<div class="row sub"><span>合計(${per ? n + U : '1仕込み'}分)</span><b style="font-size:16px">${total}</b><span></span></div>` : ''}<div class="row sub"><span>アレルゲン</span><span style="font-weight:500;font-size:13px">${algs.length ? algs.map(esc).join('・') : 'なし'}</span><span></span></div></div></div>
+  const steps = (p.steps || []).map((t, i) => `<li>${esc(t)}${(p.simgs || [])[i] ? `<div><img class="stimg" data-img="${esc(p.simgs[i])}" alt="手順${i + 1}の写真" style="max-width:180px;border-radius:8px;margin-top:4px"></div>` : ''}</li>`).join('');
+  const rt = money && p.price && p.per_piece != null ? Math.round(exRatio(p) * 10) / 10 : null, tg = (p.guide || {}).target || null;
+  box.innerHTML = `<div class="hd2"><h2>${esc(p.name)} <span class="k">${esc(p.part || p.cat || '')}</span></h2><div class="row" style="gap:6px;flex-wrap:wrap">${(() => { const u = lastUndo(); return u && u.kind === 'undo' && u.product === p.name ? `<button class="undo-btn" type="button" id="pdet-undo" title="元に戻す: ${esc(u.label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>元に戻す</span></button>` : ''; })()}${canEdit ? '<button class="btn sm" type="button" id="pdet-edit">編集する</button>' : ''}<button class="btn ghost sm" type="button" id="mk-open">レシピ票(印刷)</button><button class="pdx" type="button" id="pdet-x" aria-label="閉じる">×</button></div></div>
+    <div class="cs">
+      <div class="cs-top"><div class="cs-pic">${img ? `<img class="stimg" data-img="${esc(img)}" alt="${esc(p.name)}">` : '写真なし'}</div>
+        <table class="cs-hd"><tr><th>料理名</th><td><b>${esc(p.name)}</b>${p.kind === 'part' ? ' <span class="k">仕込み品</span>' : p.cat ? ` <span class="k">${esc(p.cat)}</span>` : ''}</td></tr>
+          ${money && p.kind !== 'part' ? `<tr><th>売値(税込)</th><td>${p.price ? yen(p.price) : '<span class="k">未入力</span>'}</td></tr>` : ''}
+          ${money ? `<tr><th>原価</th><td>${p.per_piece != null ? `1${esc(U)} <b>${yen1(p.per_piece)}</b> ` : ''}<span class="k">(1回の仕込み ${yen(p.batch_cost || 0)})</span></td></tr>` : ''}
+          ${money && p.kind !== 'part' ? `<tr><th>原価率</th><td>${rt != null ? `<b${tg && rt > tg ? ' class="cs-over"' : ''}>${rt}%</b>` : '—'}${tg ? ` <span class="k">(目標${tg}%${p.guide && p.guide.inc ? '・売値の目安 ' + yen(p.guide.inc) : ''})</span>` : ''}</td></tr>` : ''}
+          <tr><th>1回の仕込み</th><td>${per ? per + esc(U) : (p.batch_grams ? fq(p.batch_grams) : '—')}${p.pw ? ` <span class="k">(1${esc(U)} ${p.pw}g)</span>` : ''}</td></tr>
+          <tr><th>アレルゲン</th><td>${algs.length ? algs.map(esc).join('・') : 'なし'}</td></tr></table></div>
+      <div class="cs-q"><span class="k">分量の表示</span>${qn}</div>
+      <table class="cs-t"><thead><tr><th>材料名</th><th class="n">分量</th>${money ? '<th>原体価格</th><th class="n">価格</th>' : ''}</tr></thead><tbody>${rows}
+        <tr class="sum"><td>合計(${per ? n + esc(U) : '1仕込み'}分)</td><td class="n">${total}</td>${money ? `<td></td><td class="n">${yen((p.batch_cost || 0) * f)}</td>` : ''}</tr></tbody></table>
+      ${money && (p.unknown || []).length ? `<p class="k" style="margin:4px 0 0">単価が未登録の材料は、原価に含まれていません。</p>` : ''}
+      <div class="cs-btns">${p.kind !== 'part' ? '<button class="btn ghost sm" type="button" id="pdet-label">食品表示</button>' : ''}<button class="btn ghost sm" type="button" id="pdet-photo">写真を撮影・追加</button></div>
+    </div>
     <datalist id="mat-names">${matOpts()}</datalist>
-    ${partPanel(p, canEdit)}    <div class="steps2"><h3 style="display:flex;align-items:center;gap:10px">作り方${(p.steps || []).length || (p.rows || []).length ? '<button class="btn sm" type="button" id="pdet-cook">作る(厨房向けの表示)</button>' : ''}</h3>${(p.steps || []).length ? `<ol>${steps}</ol>` : '<p class="k" style="margin:0">まだ手順がありません。</p>'}</div>
+    ${partPanel(p, canEdit)}
+    <div class="cs cs-how"><div class="cs-how-h"><b>作り方</b><span class="k" id="how-st"></span></div>${canEdit ? `<textarea id="how-tx" class="cs-how-tx" rows="${Math.max(4, (p.steps || []).length + 2)}" placeholder="1行に1つずつ書きます。&#10;例: 卵と砂糖を湯せんで温め、白くもったりするまで泡立てる" aria-label="作り方">${esc((p.steps || []).map((t, i) => (i + 1) + '. ' + t).join('\n'))}</textarea>` : (p.steps || []).length ? `<ol>${steps}</ol>` : '<p class="k" style="margin:0">まだ手順がありません。</p>'}</div>
     <details class="setd"><summary>その他の設定(提供方法・税率・単価が未登録の材料・組み合わせ・削除)</summary><div id="pdet-set"></div></details>`;
   bindStepImgs(box); bindPartPanel(box, p);
+  // 12/9 作り方は書き足すだけ。手を止めて少したつと自動で保存する(番号は自分で付けなくてよい)
+  const htx = $('how-tx');
+  if (htx) {
+    const grow = () => { htx.style.height = 'auto'; htx.style.height = htx.scrollHeight + 2 + 'px'; }; grow();
+    const lines = () => htx.value.split('\n').map(x => x.replace(/^\s*\d+\s*[.．、)）]\s*/, '').trim()).filter(Boolean);
+    let tm = null, last = JSON.stringify(p.steps || []), grp = 'h' + Date.now().toString(36);
+    const save = async () => { const v = lines(); if (JSON.stringify(v) === last) return; $('how-st').textContent = '保存しています…'; const out = await api({ kind: 'app_set', field: 'steps', product: p.name, value: v, grp }).catch(() => null); if (out && out.ok) { last = JSON.stringify(v); if (out.data) D = out.data; $('how-st').textContent = '保存しました'; } else $('how-st').textContent = (out && out.error) || '保存できませんでした。通信を確認してください'; };
+    htx.oninput = () => { grow(); $('how-st').textContent = ''; clearTimeout(tm); tm = setTimeout(save, 1500); };
+    htx.onblur = () => { clearTimeout(tm); save(); };
+  }
   if ($('pdet-cook')) $('pdet-cook').onclick = () => cookOpen(p.name, { f: prodN && p.pieces ? prodN / p.pieces : null });
   $('pdet-x').onclick = pdetClose;
   if ($('pdet-undo')) $('pdet-undo').onclick = () => costUndo();
@@ -2021,7 +2051,8 @@ function cookRows(p, f) {
   });
 }
 // 工程の文に出てくる材料(名前が文に含まれるもの)
-const cookStepMats = (rows, t) => rows.filter(r => r.name && r.name.length >= 2 && t.includes(r.name));
+// 1文字の材料(卵・塩・水など)は、前後が言葉の区切り(と・を・に・、など)のときだけ使うとみなす(「卵白」「塩分」は数えない)
+const cookStepMats = (rows, t) => rows.filter(r => { const n = r.name || ''; if (!n) return false; if (n.length >= 2) return t.includes(n); return new RegExp('(^|[^一-龥々ぁ-んァ-ヶー])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[とをにはがのもや、・,。\\s]|$)').test(t); });
 // 工程の文の時間(「20分蒸す」「1時間寝かせる」「30秒」)
 function cookTime(t) {
   const m = String(t).match(/(\d+(?:\.\d+)?)\s*(時間|分(?![立けの目割])|秒)(?:\s*(?:〜|~|-|から)\s*\d+\s*(?:時間|分|秒))?/); if (!m) return 0;   // 「8分立て」「3分の1」は時間ではない
@@ -2059,6 +2090,7 @@ function cookDraw() {
   const head = `<div class="ck-head"><div class="ck-tt"><span class="k">${crumb}</span><b>${esc(p.name)}</b>${p.kind === 'part' ? ' <span class="pill gray">仕込み品</span>' : ''}${C.step >= 0 ? `<span class="ck-no">${C.step === 0 ? '材料の準備' : `工程 ${C.step} / ${steps.length}`}</span>` : ''}</div><button type="button" class="ck-x" data-ckx>${COOK.stack.length ? '元のレシピに戻る' : '終了'}</button></div>${cookTimerBar()}`;
   // 作る量を選ぶ
   if (C.step < 0) {
+    if (!C.f && !C.need) C.f = 1;   // 最初は「1回の仕込み」を選んだ状態にする(何個分で作るかを見えるように)
     const opts = per ? [...new Set([Math.round(per / 2), per, per * 2, per * 3].filter(v => v > 0))] : [];
     ov.innerHTML = head + `<div class="ck-body ck-start"><h2>作る量を選んでください</h2>
       ${C.need ? `<p class="ck-big">${cookFmt(C.need)}g 分</p><p class="k">元のレシピで使う量です</p>` : per ? `<div class="ck-qs">${opts.map(v => `<button type="button" class="ck-q${C.f && Math.abs(C.f * per - v) < 0.01 ? ' on' : ''}" data-q="${v}">${v}${esc(UU)}</button>`).join('')}</div>
@@ -2082,7 +2114,7 @@ function cookDraw() {
   } else body = `<div class="ck-body ck-end"><h2>${esc(p.name)}の工程は以上です</h2><p class="ck-big">${amtLine}</p><button type="button" class="ck-go" data-ckfin>${COOK.stack.length ? '元のレシピに戻る' : '終了する'}</button></div>`;
   const nav = `<div class="ck-nav"><span>${C.step > 0 ? '◀ 前へ' : ''}</span><span class="ck-dots">${[0, ...steps.map((_, i) => i + 1)].map(i => `<i class="${i === C.step ? 'on' : ''}"></i>`).join('')}</span><span>${C.step <= steps.length ? '次へ ▶' : ''}</span></div>`;
   ov.innerHTML = head + body + nav;
-  bindStepImgs(ov);
+  bindStepImgs(ov); cookFit(ov); ov.querySelectorAll('.ck-body img').forEach(im => im.addEventListener('load', () => cookFit(ov), { once: true }));
   ov.querySelectorAll('[data-mat]').forEach(li => li.onclick = e => { e.stopPropagation(); const k = li.dataset.mat; C.done[k] = !C.done[k]; cookDraw(); });
   ov.querySelectorAll('[data-sub]').forEach(b => b.onclick = e => { e.stopPropagation(); COOK.stack.push(C); cookOpen(b.dataset.sub, { need: Number(b.dataset.g) || null }); });
   ov.querySelectorAll('[data-sec]').forEach(b => b.onclick = e => { e.stopPropagation(); const sec = Number(b.dataset.sec), label = `${p.name} 工程${C.step}`; const t = { label, end: Date.now() + sec * 1000, rung: false }; t.iv = setInterval(() => { if (!COOK) return; if (!t.rung && Date.now() >= t.end) { t.rung = true; cookBeep(); toast(label + 'の時間です'); } const bar = ov.querySelector('.ck-timers'); if (bar) bar.outerHTML = cookTimerBar(); else if (COOK.timers.length) ov.querySelector('.ck-head').insertAdjacentHTML('afterend', cookTimerBar()); cookBindTimers(ov); }, 1000); COOK.timers.push(t); cookDraw(); });
@@ -2095,6 +2127,16 @@ function cookDraw() {
     if (x < 0.35) { if (C.step > 0) { C.step--; cookDraw(); } } else if (C.step <= steps.length) { C.step++; cookDraw(); }
   };
 }
+// 12/9 作る画面: 文字と材料の大きさを、枠(画面の高さ)に収まるまで少しずつ小さくする(読みやすさのため下限あり)
+function cookFit(ov) {
+  const b = ov && ov.querySelector('.ck-body'); if (!b) return;
+  let f = 1; b.classList.remove('ck-dense'); b.style.setProperty('--ckf', 1);
+  const over = () => b.scrollHeight > b.clientHeight + 2;
+  while (f > 0.6 && over()) { f = Math.round((f - 0.05) * 100) / 100; b.style.setProperty('--ckf', f); }
+  // まだ収まらないときは、材料を細かい列に並べ直して、もう一段小さくする(上下に動かさずに見られるように)
+  if (over()) { b.classList.add('ck-dense'); while (f > 0.45 && over()) { f = Math.round((f - 0.05) * 100) / 100; b.style.setProperty('--ckf', f); } }
+}
+window.addEventListener('resize', () => { const ov = document.querySelector('.ck-body'); if (ov) cookFit(ov.parentElement); });
 function cookBindTimers(ov) { ov.querySelectorAll('[data-tm]').forEach(b => b.onclick = e => { e.stopPropagation(); const t = COOK.timers[Number(b.dataset.tm)]; if (!t) return; if (Date.now() < t.end && !confirmIn(b)) return; clearInterval(t.iv); COOK.timers.splice(Number(b.dataset.tm), 1); cookDraw(); }); }
 // タイマーを途中で止めるときは、同じボタンをもう一度押す(誤って触れたときに止まらないように)
 function confirmIn(b) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'もう一度押すとタイマーを止めます'; setTimeout(() => { delete b.dataset.sure; }, 3000); return false; }
@@ -3286,6 +3328,105 @@ function taxHtml(r) {
     <p class="k">科目はピタット原価の案です。請求書の原本と合わせてご確認ください。</p>`;
 }
 
+// ================= 12/9 新商品の試作(プロ) =================
+// 一覧 → 1つの試作(回を並べて比べる・今の回を直す)。原価は、そのときの材料の単価で計算し直す
+let PT = null, PTI = null, ptN = 0, ptF = 'all', ptLoading = false;
+const PT_UNITS = ['g', 'kg', 'ml', 'L', '個', '枚', '本', '袋', '大さじ', '小さじ'];
+async function ptLoad(quiet) {
+  if (!PL('proto')) { PT = null; return; }
+  ptLoading = true; let r; try { r = await api({ kind: 'app_proto', op: 'list' }).catch(() => null); } finally { ptLoading = false; }
+  PT = r && r.ok ? r : { error: (r && r.error) || '読み込めませんでした', items: [] };
+  if (!quiet) renderProto();
+}
+const ptTag = st => `<span class="pill ${st === '商品化' ? 'ok' : st === '見送り' ? 'gray' : 'warn'}">${esc(st)}</span>`;
+const ptDay = t => t ? new Date(t).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : '';
+function ptPhoto(el) {   // 写真は後から読み込む
+  el.querySelectorAll('[data-ptimg]').forEach(async b => { const id = b.dataset.ptimg; if (!id) return; const src = await tagImgSrc(id); if (src) b.innerHTML = `<img alt="" src="${src}" style="width:100%;height:100%;object-fit:cover">`; });
+}
+function renderProto() {
+  const box = $('proto-box'); if (!box) return;
+  if (!PL('proto')) { box.innerHTML = `<div class="card"><b>新商品の試作</b> <span class="pill gray">プロプラン</span><p class="k" style="margin:6px 0 0">試作の配合・写真・記録を回ごとに残し、原価・原価率・アレルゲンを並べて比べられます。決まった配合は、そのまま商品として登録できます。</p></div>`; return; }
+  if (!PT) { box.innerHTML = '<p class="k">読み込んでいます…</p>'; if (!ptLoading) ptLoad(); return; }
+  if (PT.error) { box.innerHTML = `<div class="card"><p class="k">${esc(PT.error)}</p></div>`; return; }
+  if (PTI) { ptDraw(); return; }
+  const items = PT.items || [], cnt = st => items.filter(x => x.st === st).length;
+  const list = items.filter(x => ptF === 'all' || x.st === ptF);
+  box.innerHTML = `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><input id="pt-new-name" placeholder="試作の名前" maxlength="40" style="flex:1;min-width:160px"><button class="btn" type="button" id="pt-new">新しい試作</button></div></div>
+    <div class="seg" id="pt-f" style="flex-wrap:wrap;justify-content:flex-start">${[['all', 'すべて', items.length], ['試作中', '試作中', cnt('試作中')], ['商品化', '商品化', cnt('商品化')], ['見送り', '見送り', cnt('見送り')]].map(([k, l, n]) => `<button type="button" data-v="${k}" aria-pressed="${ptF === k}">${l} ${n}</button>`).join('')}</div>
+    ${list.length ? `<div class="pt-grid">${list.map(x => `<button type="button" class="pt-card" data-pt="${esc(x.id)}"><div class="pt-ph" data-ptimg="${esc(x.photo || '')}">${x.photo ? '' : '写真なし'}</div><div class="pt-in"><b>${esc(x.name)}</b><div>${ptTag(x.st)} <span class="k">第${x.n}回・${ptDay(x.lastAt)}</span></div>${PT.cost && x.per != null ? `<div class="k">1個 ${yen1(x.per)}${x.rate != null ? `/原価率 ${x.rate}%` : ''}</div>` : ''}${x.st === '商品化' && x.product ? `<div class="k">商品「${esc(x.product)}」</div>` : x.memo ? `<div class="k pt-memo">${esc(x.memo)}</div>` : ''}</div></button>`).join('')}</div>` : `<div class="card"><p class="k" style="margin:0">${items.length ? 'この区分の試作はありません。' : '試作はまだありません。名前を入れて「新しい試作」を押してください。'}</p></div>`}`;
+  $('pt-new').onclick = async () => {
+    const nm = $('pt-new-name').value.trim(); if (!nm) { toast('試作の名前を入力してください', 'ng'); return; }
+    const r = await api({ kind: 'app_proto', op: 'new', title: nm }); if (!r.ok) { toast(r.error || '作れませんでした', 'ng'); return; }
+    PT.items = r.items; PTI = r.item; ptN = 1; toast(r.msg, 'ok'); renderProto(); window.scrollTo(0, 0);
+  };
+  box.querySelectorAll('#pt-f [data-v]').forEach(b => b.onclick = () => { ptF = b.dataset.v; renderProto(); });
+  box.querySelectorAll('[data-pt]').forEach(b => b.onclick = async () => { const r = await api({ kind: 'app_proto', op: 'get', id: b.dataset.pt }); if (!r.ok) { toast(r.error || '開けませんでした', 'ng'); return; } PTI = r.item; ptN = PTI.rounds.length; renderProto(); window.scrollTo(0, 0); });
+  ptPhoto(box);
+}
+// 1つの試作: 回のカード → 並べて比べる表 → 今の回を直す
+function ptDraw() {
+  const box = $('proto-box'), it = PTI, R = it.rounds, cur = R[ptN - 1] || R[R.length - 1], cost = PT.cost, own = PT.owner, made = it.st === '商品化';
+  // 材料の名前は、出てきた順に1行ずつ
+  // 見出しごとに分けて数える(別の見出しに同じ材料があっても1行ずつ)
+  const keyed = r => { let h = '', out = {}; r.ings.forEach(g => { if (g[2] === '見出し') { h = g[0]; return; } out[h + '\u0001' + g[0]] = g; }); return out; };
+  const KR = R.map(keyed), names = []; R.forEach(r => { let h = ''; r.ings.forEach(g => { const k = g[2] === '見出し' ? (h = g[0], '\u0002' + g[0]) : h + '\u0001' + g[0]; if (!names.includes(k)) names.push(k); }); });
+  const q = (r, k) => { const g = KR[R.indexOf(r)][k]; return g ? `${g[1]}${g[2]}` : '—'; };
+  const cell = (i, v, pv) => `<td class="${i > 0 && v !== pv ? 'pt-chg' : ''}${i === ptN - 1 ? ' pt-cur' : ''}">${v}</td>`;
+  const row = (label, f) => `<tr><td>${label}</td>${R.map((r, i) => cell(i, f(r), i ? f(R[i - 1]) : null)).join('')}</tr>`;
+  const per = r => r.calc.per != null ? yen1(r.calc.per) : '—';
+  box.innerHTML = `<p style="margin:0 0 8px"><button class="btn ghost sm" type="button" id="pt-back">試作の一覧へ</button></p>
+    <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><h2 style="margin:0;font-size:20px">${esc(it.name)}</h2>${ptTag(it.st)}${made ? `<span class="k">商品「${esc(it.product)}」として登録済み</span>` : ''}</div>
+      <div class="ask" style="margin:10px 0 0;flex-wrap:wrap">${made ? '' : `<button class="btn" type="button" id="pt-next">第${ptN}回をもとに第${R.length + 1}回を作る</button>`}${own && !made ? '<button class="btn ghost" type="button" id="pt-make">商品にする</button>' : ''}${made ? '' : `<button class="btn ghost" type="button" id="pt-st">${it.st === '見送り' ? '試作中に戻す' : '見送りにする'}</button>`}<button class="btn ghost" type="button" id="pt-rn">名前を変える</button></div></div>
+    <div class="pt-rounds">${R.map((r, i) => `<button type="button" class="pt-rd${i === ptN - 1 ? ' on' : ''}" data-rn="${i + 1}"><div class="pt-ph" data-ptimg="${esc(r.img || '')}">${r.img ? '' : '写真なし'}</div><div class="pt-in"><b>第${i + 1}回</b> <span class="k">${ptDay(r.at)}${r.by ? '・' + esc(r.by) : ''}</span>${r.memo ? `<div class="k pt-memo">${esc(r.memo)}</div>` : ''}</div></button>`).join('')}</div>
+    ${R.length < 2 ? '' : `<div class="card"><h3 style="margin:0 0 8px">回ごとの比較</h3><div style="overflow-x:auto"><table class="ptab pt-tab"><thead><tr><th>材料</th>${R.map((r, i) => `<th class="${i === ptN - 1 ? 'pt-cur' : ''}">第${i + 1}回</th>`).join('')}</tr></thead><tbody>
+      ${names.map(k => k[0] === '\u0002' ? `<tr class="pt-sec"><td colspan="${R.length + 1}">${esc(k.slice(1))}</td></tr>` : row(esc(k.split('\u0001')[1]), r => q(r, k))).join('') || `<tr><td colspan="${R.length + 1}" class="k">配合はまだ入っていません</td></tr>`}
+      ${row('<b>できる数</b>', r => r.pieces ? r.pieces + '個' : '—')}
+      ${row('総重量', r => r.calc.grams ? r.calc.grams.toLocaleString('ja-JP') + 'g' : '—')}
+      ${cost ? row('<b>1個の原価</b>', per) + row('売価(税込)', r => r.price ? yen(r.price) : '—') + row('原価率', r => r.calc.rate != null ? r.calc.rate + '%' : '—') + (R.some(r => r.calc.guide) ? row(`売価の目安(原価率${esc(String((R.find(r => r.calc.target) || { calc: {} }).calc.target || ''))}%)`, r => r.calc.guide ? yen(r.calc.guide) : '—') : '') : ''}
+      ${row('アレルゲン', r => r.calc.allergens.length ? esc(r.calc.allergens.join('・')) : '—')}
+    </tbody></table></div><p class="k" style="margin:6px 0 0">前の回から変わった所に色を付けています。${cost ? '原価は、今の材料の単価で計算し直しています。' : ''}${cur.calc.unknown.length ? `<br>単価や重さが未登録の材料: ${esc(cur.calc.unknown.join('、'))}(材料の画面で登録すると、原価に入ります)` : ''}</p></div>`}
+    <div class="card pt-sheet"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>第${ptN}回の原価表</b><span class="k">${ptDay(cur.at)}${cur.by ? '・' + esc(cur.by) : ''}</span></div>
+      <table class="pt-hd"><tr><th>料理名</th><td><b>${esc(it.name)}</b></td></tr>
+        ${cost ? `<tr><th>売値(税込)</th><td><input id="pt-sell" inputmode="numeric" value="${cur.price || ''}" placeholder="円"${made ? ' disabled' : ''}> 円</td></tr>
+        <tr><th>原価</th><td>${cur.calc.per != null ? `1個 <b>${yen1(cur.calc.per)}</b>` : ''}${cur.calc.batch ? `<span class="k">(全体 ${yen(cur.calc.batch)}${cur.calc.unknown.length ? '・未登録の材料を除く' : ''})</span>` : '—'}</td></tr>
+        <tr><th>原価率</th><td>${cur.calc.rate != null ? `<b>${cur.calc.rate}%</b>` : '—'}${cur.calc.guide ? `<span class="k">(目標${cur.calc.target}%の売値の目安 ${yen(cur.calc.guide)})</span>` : ''}</td></tr>` : ''}
+        <tr><th>できる数</th><td><input id="pt-pieces" inputmode="numeric" value="${cur.pieces || ''}" placeholder="例: 8"${made ? ' disabled' : ''}> 個</td></tr></table>
+      <datalist id="pt-mats">${(PT.mats || []).map(m => `<option value="${esc(m)}">`).join('')}</datalist><datalist id="pt-units">${PT_UNITS.map(u => `<option value="${u}">`).join('')}</datalist>
+      <div class="pt-ing pt-ing-h"><span>材料名</span><span>分量</span>${cost ? '<span>原体価格</span><span>価格</span>' : ''}<span></span></div>
+      <div id="pt-ings" class="${cost ? 'pt-c' : ''}">${(cur.ings.length ? cur.ings : [['', '', 'g']]).map((g, i) => ptIngRow(g, made, cost ? (cur.calc.rows || [])[i] || {} : null)).join('')}</div>
+      ${made ? '' : '<div class="ask" style="margin:8px 0 0"><button class="btn ghost sm" type="button" id="pt-add">材料を足す</button><button class="btn ghost sm" type="button" id="pt-addh">見出しを足す</button></div>'}
+      <p class="k" style="margin:6px 0 0">見出し(「生地」「ゼリー」など)で材料を分けられます。${cost ? '原体価格は材料の画面に登録した単価、価格はその分量の金額です。' : ''}</p>
+      <label class="pt-memo-in">ひと言の記録<textarea id="pt-memo" rows="2" maxlength="300" placeholder="味・食感・仕上がりなど"${made ? ' disabled' : ''}>${esc(cur.memo || '')}</textarea></label>
+      <div class="ask" style="margin:8px 0 0;flex-wrap:wrap">${made ? '' : '<button class="btn" type="button" id="pt-save">保存する</button>'}<button class="btn ghost" type="button" id="pt-img">${cur.img ? '写真を撮り直す' : '写真を付ける'}</button>${own && R.length > 1 && !made ? '<button class="btn ghost" type="button" id="pt-delr">この回を削除</button>' : ''}${own && R.length === 1 ? '<button class="btn ghost" type="button" id="pt-del">試作を削除</button>' : ''}</div></div>`;
+  const set = r => { if (!r.ok) { toast(r.error || 'できませんでした', 'ng'); return false; } if (r.items) PT.items = r.items; if (r.item) PTI = r.item; if (r.msg) toast(r.msg, 'ok'); return true; };
+  $('pt-back').onclick = () => { PTI = null; renderProto(); window.scrollTo(0, 0); };
+  box.querySelectorAll('[data-rn]').forEach(b => b.onclick = () => { ptN = Number(b.dataset.rn); ptDraw(); });
+  const gather = () => [...box.querySelectorAll('#pt-ings .pt-ing')].map(x => x.classList.contains('pt-h') ? [x.querySelector('[data-k=n]').value.trim(), '', '見出し'] : [x.querySelector('[data-k=n]').value.trim(), x.querySelector('[data-k=q]').value.trim(), x.querySelector('[data-k=u]').value.trim() || 'g']).filter(x => x[0]);
+  const save = async quiet => { const b = { kind: 'app_proto', op: 'save', id: it.id, n: ptN, ings: gather(), pieces: $('pt-pieces').value, memo: $('pt-memo').value }; if ($('pt-sell')) b.price = $('pt-sell').value; const r = await api(b); if (quiet && r.ok) r.msg = ''; return set(r); };
+  if ($('pt-save')) $('pt-save').onclick = async () => { if (await save()) ptDraw(); };
+  if ($('pt-add')) $('pt-add').onclick = () => { $('pt-ings').insertAdjacentHTML('beforeend', ptIngRow(['', '', 'g'], false, cost ? {} : null)); ptIngBind(); };
+  if ($('pt-addh')) $('pt-addh').onclick = () => { $('pt-ings').insertAdjacentHTML('beforeend', ptIngRow(['', '', '見出し'], false, cost ? {} : null)); ptIngBind(); };
+  ptIngBind();
+  if ($('pt-next')) $('pt-next').onclick = async () => { if (!(await save(true))) return; const r = await api({ kind: 'app_proto', op: 'next', id: it.id, n: ptN }); if (set(r)) { ptN = PTI.rounds.length; ptDraw(); window.scrollTo(0, 0); } };
+  if ($('pt-st')) $('pt-st').onclick = async () => { if (set(await api({ kind: 'app_proto', op: 'st', id: it.id, st: it.st === '見送り' ? '試作中' : '見送り' }))) ptDraw(); };
+  $('pt-rn').onclick = () => { openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">試作の名前</h2><input id="pt-rn-in" maxlength="40" value="${esc(it.name)}" style="width:100%"><div class="ask"><button class="btn" type="button" id="pt-rn-ok">変更する</button></div>`); $('pt-rn-ok').onclick = async () => { if (set(await api({ kind: 'app_proto', op: 'name', id: it.id, title: $('pt-rn-in').value }))) { closeSheet(); ptDraw(); } }; };
+  if ($('pt-make')) $('pt-make').onclick = () => {
+    openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">商品にする</h2><p class="k">第${ptN}回の配合で商品を登録します。原価・食品表示の下書き・値札は、商品の画面から確認できます。試作の記録は残ります。</p><label>商品の名前<input id="pt-mk-in" maxlength="40" value="${esc(it.name)}" style="width:100%"></label><div class="ask"><button class="btn" type="button" id="pt-mk-ok">第${ptN}回の配合で登録する</button></div>`);
+    $('pt-mk-ok').onclick = async () => { if (!(await save(true))) return; const r = await api({ kind: 'app_proto', op: 'make', id: it.id, n: ptN, title: $('pt-mk-in').value }); if (!set(r)) return; closeSheet(); if (r.data) { D = r.data; renderAll(); } ptDraw(); };
+  };
+  const img = $('pt-img'); if (img) img.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = async () => { const fl = inp.files[0]; if (!fl) return; try { const img64 = await shrinkStep(fl); const r = await api({ kind: 'app_img', proto: it.id, n: ptN, image: img64, type: 'image/jpeg' }); if (!r.ok) { toast(r.error || '保存できませんでした', 'ng'); return; } const g = await api({ kind: 'app_proto', op: 'get', id: it.id }); if (set(g)) { toast('写真を付けました', 'ok'); ptDraw(); } } catch (e) { toast(e.message || '写真を読み込めませんでした', 'ng'); } }; inp.click(); };
+  if ($('pt-delr')) twice($('pt-delr'), 'もう一度押すと、この回を削除します', async () => { if (set(await api({ kind: 'app_proto', op: 'del', id: it.id, n: ptN }))) { ptN = Math.min(ptN, PTI.rounds.length); ptDraw(); } });
+  if ($('pt-del')) twice($('pt-del'), 'もう一度押すと、試作を削除します', async () => { const r = await api({ kind: 'app_proto', op: 'del', id: it.id }); if (set(r)) { PTI = null; renderProto(); } });
+  ptPhoto(box);
+}
+function ptIngRow(g, lock, c) {
+  const dis = lock ? ' disabled' : '', x = lock ? '<span></span>' : '<button type="button" class="pt-x" data-k="x" aria-label="この行を外す" title="この行を外す">×</button>';
+  if (g[2] === '見出し') return `<div class="pt-ing pt-h"><input data-k="n" value="${esc(g[0] || '')}" placeholder="見出し(例: 生地)"${dis}>${x}</div>`;
+  const cc = c ? `<span class="pt-u">${esc(c.unit || '')}</span><span class="pt-y">${c.yen != null ? yen1(c.yen) : ''}</span>` : '';
+  return `<div class="pt-ing"><input data-k="n" list="pt-mats" value="${esc(g[0] || '')}" placeholder="材料"${dis}><span class="pt-qu"><input data-k="q" inputmode="decimal" value="${esc(String(g[1] || ''))}" placeholder="分量"${dis}><input data-k="u" list="pt-units" value="${esc(g[2] || 'g')}"${dis}></span>${cc}${x}</div>`;
+}
+function ptIngBind() { document.querySelectorAll('.pt-ing [data-k=x]').forEach(b => b.onclick = () => { const r = b.closest('.pt-ing'); if (document.querySelectorAll('.pt-ing').length > 1) r.remove(); else r.querySelectorAll('input').forEach(i => { i.value = i.dataset.k === 'u' ? 'g' : ''; }); }); }
+
 // ================= 12/8 共用タブレット(お店に1台) =================
 // 記録する人: 名前の一覧から押すだけ。3分操作がなければ、次の記録のときにもう一度聞く
 function pickActor() {
@@ -3696,10 +3837,10 @@ function renderAllInner() {
 }
 
 // ---------- タブ ----------
-const tabs = ['today', 'hyg', 'sales', 'cost', 'howto', 'train', 'label', 'mat', 'book', 'ws', 'ev', 'ct', 'post', 'cal', 'set'];
+const tabs = ['today', 'hyg', 'sales', 'cost', 'howto', 'train', 'proto', 'label', 'mat', 'book', 'ws', 'ev', 'ct', 'post', 'cal', 'set'];
 let cur = 'today';
 // ---------- この画面についてご意見を送る(迷った所を集めて、画面を直す) ----------
-const SCREEN_NAME = { train: 'スタッフ教育', today: 'ホーム', cost: '原価', label: '表示', howto: '作り方', mat: '材料', hyg: '衛生', book: '帳簿', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', cal: '予定', set: '設定' };
+const SCREEN_NAME = { proto: '新商品の試作', train: 'スタッフ教育', today: 'ホーム', cost: '原価', label: '表示', howto: '作り方', mat: '材料', hyg: '衛生', book: '帳簿', ws: '卸', ev: '出店', ct: '仕入先・卸先', post: '発信', sales: '商品分析', cal: '予定', set: '設定' };
 function stuckBind() {
   const box = $('stuck'); if (!box || !CF || box.dataset.b) return; box.dataset.b = 1; box.hidden = false;
   const f = $('stuck-f'), b = $('stuck-b');
@@ -3727,6 +3868,7 @@ function show(t, quiet, keep) {
   if (t === 'book' && NP && !noMoney()) npLoad(npDate, true);
   if (t === 'hyg') eduLoad();
   if (t === 'howto' && PL('training') && !trQuiz) trLoad(true);
+  if (t === 'proto') { if (PL('proto')) { PTI = null; ptLoad(); } renderProto(); }
   if (t === 'train') { if (PL('training') && !trQuiz) { trPerson = null; trLoad(); } renderTrain(); }   // 撮った写真が候補に増えているかもしれないので、帳簿を開くたびに読み直す
   if (t === 'label' && labelStale) renderLabel();
   tabs.forEach(x => { const el = $('t-' + x); el.hidden = x !== t; el.classList.remove('inR', 'inL'); });
