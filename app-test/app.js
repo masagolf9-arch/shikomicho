@@ -969,7 +969,7 @@ function bindStepImgs(box) {
     if (r.ok) { IMG_CACHE[id] = `data:${r.type};base64,${r.data}`; im.src = IMG_CACHE[id]; } else im.alt = '写真を表示できませんでした';
   });
 }
-// ---------- スタッフ教育(プロ・11/29、12/8 作り直し): 作り方とは別の画面。手順書の確認 → 理解度テスト → 単独作業の承認 ----------
+// ---------- スタッフ教育(プロ・11/29、12/8 作り直し、12/9 商品のテストをなくす): 商品は 手順書の確認 → 単独作業の承認。理解度テストは衛生とアレルゲンだけ ----------
 // 表示は「済」「未」だけ。店主はスタッフごとの習熟度、スタッフは次の対象と次に行う操作を1つだけ表示する。LINEの通知はしない
 let TR = null, trBusy = false, trQuiz = null, trLoading = false, trPerson = null;
 const TR_HK = '衛生とアレルゲン';
@@ -981,20 +981,20 @@ async function trLoad(quiet) {
 }
 const trTargets = () => [TR_HK].concat((TR.products || []).map(p => p.name));
 const trSt = (who, t) => ((TR.st[who] || {})[t]) || {};
-// 3段階: 手順書の確認(衛生とアレルゲンは手順書なし) → 理解度テスト → 単独作業の承認
-const trStep = (who, t) => { const s = trSt(who, t); return { read: t === TR_HK || !!(s.read || s.pass || s.ok), pass: !!(s.pass || s.ok), ok: !!s.ok, score: s.score || '' }; };
+// 12/9 理解度テストは全体(衛生とアレルゲン)だけ。商品は 手順書の確認 → 単独作業の承認
+const trStep = (who, t) => { const s = trSt(who, t), hk = t === TR_HK; return { read: hk || !!(s.read || s.pass || s.ok), pass: hk ? !!(s.pass || s.ok) : !!(s.read || s.pass || s.ok), ok: !!s.ok, score: hk ? s.score || '' : '' }; };
 const trNext = who => trTargets().find(t => !trStep(who, t).ok) || '';
 const yn = v => v ? '<span class="tr-y">済</span>' : '<span class="tr-n">未</span>';
 function trStepsHtml(who, t) {
   const st = trStep(who, t), cur = !st.read ? 0 : !st.pass ? 1 : !st.ok ? 2 : 3;
   const box = (n, l, v) => `<div class="tr-step${v ? ' done' : n === cur ? ' now' : ''}"><b>${n + 1}</b>${l}<span>${v ? '済' : '未'}</span></div>`;
-  return `<div class="tr-steps">${t === TR_HK ? '' : box(0, '手順書の確認', st.read)}${box(1, '理解度テスト', st.pass)}${box(2, '単独作業の承認', st.ok)}</div>`;
+  return `<div class="tr-steps">${t === TR_HK ? box(1, '理解度テスト', st.pass) : box(0, '手順書の確認', st.read)}${box(2, '単独作業の承認', st.ok)}</div>`;
 }
 function trActionHtml(t) {
   const st = trStep(TR.me, t);
   if (!st.read) return `<button class="btn" type="button" data-trread="${esc(t)}">手順書を確認する</button>`;
   if (!st.pass) return `<button class="btn" type="button" data-trq="${esc(t)}">理解度テストを受ける(5問)</button>`;
-  if (!st.ok) return `<p class="k" style="margin:4px 0 0">理解度テストは合格です。店主の承認をお待ちください。</p>`;
+  if (!st.ok) return `<p class="k" style="margin:4px 0 0">${t === TR_HK ? '理解度テストは合格です。' : '手順書の確認は済みです。'}店主の承認をお待ちください。</p>`;
   return '';
 }
 function renderTrain() {
@@ -1041,8 +1041,8 @@ function trPersonDraw(box) {
   const who = trPerson, T = trTargets(), me = who === TR.me;
   box.innerHTML = `<div class="card"><div class="row"><button class="btn ghost sm" type="button" id="tr-back">← 一覧に戻る</button><b style="font-size:18px">${esc(who)}</b><span></span></div>
     ${T.map(t => { const st = trStep(who, t); return `<div class="tr-row"><div class="row"><b>${esc(t)}</b><span>${st.ok ? `<button class="btn ghost sm" type="button" data-trok="${esc(who)}" data-t="${esc(t)}" data-on="0">取り消す</button>` : `<button class="btn sm${st.pass ? '' : ' ghost'}" type="button" data-trok="${esc(who)}" data-t="${esc(t)}" data-on="1">承認する</button>`}</span></div>
-      <div class="k">${t === TR_HK ? '' : `手順書 ${yn(st.read)}　`}テスト ${yn(st.pass)}${st.score ? `(${esc(st.score)})` : ''}　承認 ${yn(st.ok)}${me && !st.pass ? `　<button class="btn ghost sm" type="button" data-trq="${esc(t)}">テストを受ける</button>` : ''}</div></div>`; }).join('')}
-    <p class="k" style="margin:10px 0 0">単独作業の承認は、一人で作業できると判断したときに行います。理解度テストに合格していなくても承認できます(名前のみ登録の方など)。</p></div>`;
+      <div class="k">${t === TR_HK ? `テスト ${yn(st.pass)}${st.score ? `(${esc(st.score)})` : ''}` : `手順書 ${yn(st.read)}`}　承認 ${yn(st.ok)}${me && t === TR_HK && !st.pass ? `　<button class="btn ghost sm" type="button" data-trq="${esc(t)}">テストを受ける</button>` : ''}</div></div>`; }).join('')}
+    <p class="k" style="margin:10px 0 0">単独作業の承認は、一人で作業できると判断したときに行います。理解度テストは衛生とアレルゲンだけで、商品ごとのテストはありません。</p></div>`;
   $('tr-back').onclick = () => { trPerson = null; renderTrain(); };
   trBindAct(box);
 }
@@ -1054,7 +1054,7 @@ function trBindAct(box) {
 function trProdHtml(p) {
   if (!PL('training') || !TR || TR.error) return '';
   const st = trStep(TR.me, p.name);
-  return `<div class="tr-prod"><b>スタッフ教育</b><div class="ask" style="margin-top:6px;flex-wrap:wrap">${st.read ? '<span class="k">手順書の確認 済</span>' : `<button class="btn ghost sm" type="button" id="tr-read">手順書を確認しました</button>`}${st.pass ? '<span class="k">理解度テスト 済</span>' : `<button class="btn ghost sm" type="button" id="tr-q">理解度テストを受ける</button>`}</div></div>`;
+  return `<div class="tr-prod"><b>スタッフ教育</b><div class="ask" style="margin-top:6px;flex-wrap:wrap">${st.read ? '<span class="k">手順書の確認 済</span>' : `<button class="btn ghost sm" type="button" id="tr-read">手順書を確認しました</button>`}</div></div>`;
 }
 async function trAct(body, after) {
   if (trBusy) return; trBusy = true;
@@ -1144,7 +1144,7 @@ function renderHowto() {
   $('howto-back').onclick = () => { howtoSel = null; renderHowto(); };
 
   if ($('tr-read')) $('tr-read').onclick = () => trAct({ op: 'read', target: p.name });
-  if ($('tr-q')) $('tr-q').onclick = () => trStart(p.name);
+
   $('hq-go').onclick = () => {
     const n = +($('hq').value || 0), out = $('hq-out');
     if (!(n > 0)) { out.innerHTML = '<p class="k" style="margin:4px 0 0">製造数を入力してください。</p>'; return; }
