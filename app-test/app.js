@@ -1137,12 +1137,12 @@ function renderHowto() {
   }
   const p = sel, canCost = !noMoney() && p.batch_cost != null;
   box.innerHTML = `<div class="card" style="grid-column:1/-1">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="howto-back">← 一覧に戻る</button><b style="font-size:18px">${esc(p.name)}</b><button class="btn" type="button" id="howto-cook" style="margin-left:auto">作る(厨房向けの表示)</button></div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="howto-back">← 一覧に戻る</button><b style="font-size:18px">${esc(p.name)}</b></div>
     <div class="set" style="margin-top:12px"><span class="k">仕込み量</span><input id="hq" inputmode="numeric" placeholder="例 60"><span class="k">${U}分</span><button class="btn ghost" type="button" id="hq-go">分量を計算</button></div><div id="hq-out"></div>
     ${(p.steps || []).length ? `<ol class="steps" style="margin-top:12px">${p.steps.map((st, si) => `<li>${esc(st)}${(p.simgs || [])[si] ? `<div><img class="stimg" data-img="${esc(p.simgs[si])}" alt="手順${si + 1}の写真"></div>` : ''}</li>`).join('')}</ol>` : '<p class="k" style="margin-top:12px">手順は登録されていません。' + (noMoney() ? '店主にご相談ください。' : '「原価」の商品画面から登録できます。') + '</p>'}${trProdHtml(p)}
   </div>`;
   $('howto-back').onclick = () => { howtoSel = null; renderHowto(); };
-  $('howto-cook').onclick = () => cookOpen(p.name);
+
   if ($('tr-read')) $('tr-read').onclick = () => trAct({ op: 'read', target: p.name });
   if ($('tr-q')) $('tr-q').onclick = () => trStart(p.name);
   $('hq-go').onclick = () => {
@@ -1841,7 +1841,7 @@ function renderPdet() {
       <table class="cs-t"><thead><tr><th>材料名</th><th class="n">分量</th>${money ? '<th>原体価格</th><th class="n">価格</th>' : ''}</tr></thead><tbody>${rows}
         <tr class="sum"><td>合計(${per ? n + esc(U) : '1仕込み'}分)</td><td class="n">${total}</td>${money ? `<td></td><td class="n">${yen((p.batch_cost || 0) * f)}</td>` : ''}</tr></tbody></table>
       ${money && (p.unknown || []).length ? `<p class="k" style="margin:4px 0 0">単価が未登録の材料は、原価に含まれていません。</p>` : ''}
-      <div class="cs-btns">${(p.steps || []).length || (p.rows || []).length ? '<button class="btn ghost sm" type="button" id="pdet-cook">作る(厨房向けの表示)</button>' : ''}${p.kind !== 'part' ? '<button class="btn ghost sm" type="button" id="pdet-label">食品表示</button>' : ''}<button class="btn ghost sm" type="button" id="pdet-photo">写真を撮影・追加</button></div>
+      <div class="cs-btns">${p.kind !== 'part' ? '<button class="btn ghost sm" type="button" id="pdet-label">食品表示</button>' : ''}<button class="btn ghost sm" type="button" id="pdet-photo">写真を撮影・追加</button></div>
     </div>
     <datalist id="mat-names">${matOpts()}</datalist>
     ${partPanel(p, canEdit)}
