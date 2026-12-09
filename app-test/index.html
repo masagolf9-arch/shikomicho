@@ -872,16 +872,16 @@ button.lnk{background:none;border:0;padding:0;color:var(--accent);text-decoratio
 .ck-x{font:inherit;font-size:16px;font-weight:700;padding:12px 20px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .ck-timers{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0}.ck-tm{font:inherit;font-size:18px;font-weight:700;padding:10px 16px;border-radius:12px;border:0;background:var(--accent);color:#fff;font-variant-numeric:tabular-nums}.ck-tm.ring{background:#c0392b;animation:ckb 1s infinite}
 @keyframes ckb{50%{opacity:.45}}
-.ck-body{flex:1;overflow:auto;padding:20px 0;display:flex;flex-direction:column;gap:18px}
+.ck-body{flex:1;overflow:auto;padding:14px 0;display:flex;flex-direction:column;gap:12px}
 .ck-body h2{font-size:26px;margin:0}.ck-big{font-size:34px;font-weight:700;margin:0}
-.ck-txt{font-size:clamp(26px,4.2vw,44px);line-height:1.6;font-weight:600;white-space:pre-wrap}
+.ck-txt{font-size:calc(clamp(20px,3.2vw,34px) * var(--ckf,1));line-height:1.55;font-weight:600;white-space:pre-wrap}
 .ck-step.has-img{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-content:start}.ck-step.has-img .ck-use,.ck-step.has-img .ck-timer{grid-column:1/-1}
 .ck-img img{width:100%;max-height:48vh;object-fit:contain;border-radius:14px;border:1px solid var(--line);background:var(--card)}
 .ck-use b{font-size:16px;color:var(--sub,#666)}
-.ck-mats{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
-.ck-mats li{display:flex;align-items:center;gap:14px;padding:14px 16px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-size:24px;cursor:pointer;flex-wrap:wrap}
+.ck-mats{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.ck-mats li{display:flex;align-items:center;gap:10px;padding:calc(10px * var(--ckf,1)) 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-size:calc(20px * var(--ckf,1));cursor:pointer;flex-wrap:wrap}
 .ck-mats li.done{opacity:.45}.ck-mats li.done .ck-mn{text-decoration:line-through}
-.ck-ck{width:34px;height:34px;border-radius:8px;border:2px solid var(--accent);display:grid;place-items:center;color:#fff;font-weight:700;flex:none}.done .ck-ck{background:var(--accent)}
+.ck-ck{width:calc(28px * var(--ckf,1));height:calc(28px * var(--ckf,1));border-radius:8px;border:2px solid var(--accent);display:grid;place-items:center;color:#fff;font-weight:700;flex:none}.done .ck-ck{background:var(--accent)}
 .ck-mn{flex:1;min-width:6em;font-weight:600}.ck-ma{font-weight:700;font-variant-numeric:tabular-nums}
 .ck-sub,.ck-timer,.ck-go,.ck-q{font:inherit;font-weight:700;border-radius:14px;cursor:pointer}
 .ck-sub{font-size:16px;padding:10px 14px;border:2px solid var(--accent);background:var(--soft);color:var(--accent)}
@@ -891,7 +891,7 @@ button.lnk{background:none;border:0;padding:0;color:var(--accent);text-decoratio
 .ck-in{display:flex;align-items:center;gap:10px;font-size:20px}.ck-in input{font-size:24px;width:5em;padding:10px;border-radius:10px;border:2px solid var(--line)}
 .ck-nav{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:18px;font-weight:700;color:var(--accent)}
 .ck-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.ck-dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}.ck-dots i.on{background:var(--accent)}
-@media (max-width:700px){.ck-step.has-img{grid-template-columns:1fr}.ck-txt{font-size:26px}.ck-mats li{font-size:20px}}
+@media (max-width:700px){.ck-step.has-img{grid-template-columns:1fr}.ck-txt{font-size:calc(21px * var(--ckf,1))}.ck-mats li{font-size:calc(18px * var(--ckf,1))}}
 .pt-users{margin:6px 0 0;padding-left:18px;line-height:1.9}
 .mn-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 4px}
 .mn-sum div{background:var(--bg);border-radius:10px;padding:10px;text-align:center}
@@ -1405,6 +1405,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=261"></script>
+<script src="app.js?v=262"></script>
 </body>
 </html>
