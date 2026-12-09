@@ -959,6 +959,7 @@ function renderMenu(q) {
   side.insertAdjacentHTML('beforeend', `<div class="gap"></div><div class="who">${esc(profileName || '')}${profileName ? ' · ' : ''}${esc(D.shop)}</div>`);
   side.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => all[b.dataset.i][2]());
   side.querySelectorAll('[data-sside]').forEach(b => b.onclick = () => { const t = b.dataset.st; pgPick[t] = b.dataset.sside; store.set('pg:' + t, pgPick[t]); if (cur === t) pageGroups(t); else show(t); window.scrollTo(0, 0); });
+  shopSwitchMount();
 }
 // ---------- 作り方(スタッフも見られる。書く・直すのは原価のカード) ----------
 function bindStepImgs(box) {
@@ -3441,6 +3442,18 @@ function pickActor() {
   });
 }
 // 上の帯: 共用タブレットであること・記録する人・お金の画面
+// 12/9 店舗が2つ以上あるときは、お店の名前の横に「切り替え」を出す(設定の中まで行かなくてよい)
+function shopSwitchMount() {
+  const many = D.shops && D.shops.length > 1;
+  ['shop', 'shop2'].forEach(id => { const el = $(id); if (!el) return; const nx = el.nextElementSibling; if (nx && nx.classList.contains('shsw')) nx.remove(); if (many) el.insertAdjacentHTML('afterend', '<button type="button" class="shsw" aria-label="店舗を切り替える">切り替え</button>'); });
+  const sn = document.querySelector('#side .sname'); if (sn && many && !sn.querySelector('.shsw')) sn.insertAdjacentHTML('beforeend', '<button type="button" class="shsw" aria-label="店舗を切り替える">切り替え</button>');
+  document.querySelectorAll('.shsw').forEach(b => b.onclick = e => { e.stopPropagation(); openShopSwitch(); });
+}
+function openShopSwitch() {
+  openSheet(`<h2 style="margin:0 70px 8px 0;font-size:18px">店舗を切り替える</h2><p class="k" style="margin:0 0 10px">店舗ごとに、商品・レシピ・単価・衛生記録は別に保存されています。</p>
+    <div class="stack">${D.shops.map(x => `<button type="button" class="btn${x.id === D.shopId ? '' : ' ghost'}" data-shsw="${esc(x.id)}" style="justify-content:flex-start">${esc(x.name)}${x.id === D.shopId ? '(表示中)' : ''}</button>`).join('')}</div>`);
+  document.querySelectorAll('[data-shsw]').forEach(b => b.onclick = () => { if (b.dataset.shsw === D.shopId) { closeSheet(); return; } location.href = '/switch?shop=' + encodeURIComponent(b.dataset.shsw); });
+}
 function renderShared() {
   let bar = $('shared-bar');
   if (!isSharedDev() && !SH_ADMIN) { if (bar) bar.remove(); document.body.classList.remove('shared-dev'); return; }
@@ -3663,6 +3676,8 @@ function renderJournal() {
   box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { box.dataset.m = b.dataset.m; renderJournal(); });
   // 会計ソフト向けの書き出し(連携): freee・マネーフォワード・弥生の取り込みの形。売上の税率は選ぶ(持ち帰り・菓子は軽減8%、店内飲食は10%)
   $('tx-acct').onclick = () => openAcctExport(sel);
+  if (D.shops && D.shops.length > 1 && !$('tx-all')) $('tx-acct').insertAdjacentHTML('afterend', '<button class="btn ghost" type="button" id="tx-all">全店舗の合計</button>');
+  if ($('tx-all')) $('tx-all').onclick = () => openAllShops(sel);
   const getX = async () => { const r = await api({ kind: 'app_export', month: sel, mark: true }); if (!r.ok) { toast(r.error || '出力できませんでした', 'ng'); return null; } return r; };
   $('tx-print').onclick = async () => { const r = await getX(); if (r) openPrint(taxHtml(r)); };
   $('tx-csv').onclick = async () => {
@@ -3691,6 +3706,19 @@ function renderJournal() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `${r.shop || '店舗'}_${r.month}_仕訳の案.csv`; document.body.appendChild(a); a.click(); a.remove();
     toast('仕訳の案を保存しました', 'ok');
   };
+}
+// 12/9 全店舗の合計(税理士に渡す月のまとめ)。店舗ごとの仕入れ・売上・支払いと、科目ごとの合計を1枚にまとめて印刷する
+async function openAllShops(sel) {
+  const r = await api({ kind: 'app_month_all', month: sel }); if (!r.ok) { toast(r.error || '集計できませんでした', 'ng'); return; }
+  const ok = r.shops.filter(x => !x.skip && !x.error), sum = k => ok.reduce((a, x) => a + (x[k] || 0), 0), acct = {};
+  ok.forEach(x => Object.entries(x.acct || {}).forEach(([k, v]) => { acct[k] = (acct[k] || 0) + v; }));
+  const keys = Object.keys(acct).sort((a, b) => acct[b] - acct[a]), Y = v => Math.round(v).toLocaleString('ja-JP') + '円';
+  const html = `<h1 style="font-size:18px;margin:0 0 4px">全店舗の合計 ${esc(r.month.replace('-', '年'))}月分</h1><p style="font-size:12px;margin:0 0 12px">税理士に渡す月のまとめ(店舗ごとの明細は、各店舗の「印刷・PDFにする」をご利用ください)</p>
+    <table style="width:100%;border-collapse:collapse;font-size:13px" border="1" cellpadding="6"><tr><th style="text-align:left">店舗</th><th>仕入れ</th><th>売上(税込)</th><th>支払い</th></tr>
+    ${r.shops.map(x => x.skip ? `<tr><td>${esc(x.name)}</td><td colspan="3">お金の閲覧権限がないため、集計していません</td></tr>` : x.error ? `<tr><td>${esc(x.name)}</td><td colspan="3">${esc(x.error)}</td></tr>` : `<tr><td>${esc(x.name)}</td><td style="text-align:right">${Y(x.buy)}(${x.buyN}件)</td><td style="text-align:right">${Y(x.sales)}</td><td style="text-align:right">${Y(x.pay)}</td></tr>`).join('')}
+    <tr><td><b>合計</b></td><td style="text-align:right"><b>${Y(sum('buy'))}</b></td><td style="text-align:right"><b>${Y(sum('sales'))}</b></td><td style="text-align:right"><b>${Y(sum('pay'))}</b></td></tr></table>
+    <h2 style="font-size:15px;margin:16px 0 6px">科目ごとの合計(仕入れ・全店舗)</h2><table style="width:100%;border-collapse:collapse;font-size:13px" border="1" cellpadding="6">${keys.map(k => `<tr><td>${esc(k)}</td><td style="text-align:right">${Y(acct[k])}</td></tr>`).join('')}<tr><td><b>合計</b></td><td style="text-align:right"><b>${Y(keys.reduce((a, k) => a + acct[k], 0))}</b></td></tr></table>`;
+  openPrint(html);
 }
 // ---- 金額表示のロック: 店主が決めた分だけさわらないと、帳簿・売上を閉じ、原価画面の金額の列も隠す。開くときは人ごとの4けたの暗証番号 ----
 const MLK = 'shikomi:mlast';
@@ -3833,6 +3861,7 @@ function renderAllInner() {
   betaAsk(); mlockBar(); if (PK_KEYS) pkBanner(); else if (PK_OK && !window.__pkl) { window.__pkl = 1; pkLoad(); }
   stuckBind(); if (SORT) sortCard(); else if (CF && !window.__sortl) { window.__sortl = 1; sortLoad(); }
   $('shop').textContent = D.shop; if ($('shop2')) { $('shop2').textContent = D.shop; $('date2').textContent = $('date').textContent; }
+  shopSwitchMount();
   $('foot').textContent = `${new Date(D.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 時点の情報です。画面を開き直すと最新の情報に更新されます。キャラクターのイラストはAtelier SAISPEのLINE絵文字です。`;
 }
 
@@ -5749,6 +5778,7 @@ async function renderAccount() {
     ${a.email ? '' : '<div class="ask" style="margin-top:0"><input id="ac-mail" type="email" placeholder="メールアドレス" style="flex:1" aria-label="メールアドレス"><button class="btn ghost" type="button" id="ac-mail-go">メールアドレスでもログインできるようにする</button></div><p class="k" id="ac-mail-msg" style="margin:4px 0 0"></p>'}
     ${a.line || IN_LINE || !a.lineLogin ? '' : '<div class="ask"><a class="btn ghost" href="/auth/line?link=1&next=/app/">LINEと連携</a></div>'}
     ${(a.shops || []).length > 1 ? `<div class="ask"><select id="ac-shop" aria-label="店舗を切り替える" style="flex:1">${a.shops.map(x => `<option value="${esc(x.id)}"${a.shop && a.shop.id === x.id ? ' selected' : ''}>${esc(x.name || x.id)}</option>`).join('')}</select><button class="btn ghost" type="button" id="ac-shop-go">切り替える</button></div>` : ''}
+    ${(a.shops || []).length > 1 && D.me && D.me.owner ? '<div class="ask"><button class="btn ghost" type="button" id="ac-copy">別の店舗から材料と商品を写す</button></div>' : ''}
     <div class="ask"><button class="btn ghost" type="button" id="ac-inv">スタッフを招待するリンク</button></div><p class="k" id="ac-inv-out" style="margin:4px 0 0;word-break:break-all"></p>
 
     ${IN_LINE ? '' : '<div class="ask"><a class="btn ghost" href="/password">パスワードを再設定</a></div>'}
@@ -5757,6 +5787,24 @@ async function renderAccount() {
     const m = $('ac-mail').value.trim(); if (!m) { $('ac-mail').focus(); return; }
     const r = await api({ kind: 'app_link_email', email: m });
     $('ac-mail-msg').innerHTML = r.ok ? `${esc(m)} に確認用のリンクを送信しました。リンクを開くと、メールアドレスでもログインできるようになります。${r.devLink ? `<br><a href="${esc(r.devLink)}">(試験中)ここから開く</a>` : ''}` : esc(r.error || '送信できませんでした');
+  };
+  if ($('ac-copy')) $('ac-copy').onclick = () => {
+    const others = a.shops.filter(x => !a.shop || x.id !== a.shop.id);
+    openSheet(`<h2 style="margin:0 70px 8px 0;font-size:18px">別の店舗から材料と商品を写す</h2>
+      <p class="k">選んだ店舗の材料(単価・表示・アレルゲン)と商品・仕込み品のレシピを、この店舗(${esc(a.shop ? a.shop.name : '')})に写します。同じ名前のものは上書きしません。写真・売上・衛生記録は写しません。</p>
+      <label class="k" for="cp-from">写す元の店舗</label><select id="cp-from" style="width:100%">${others.map(x => `<option value="${esc(x.id)}">${esc(x.name || x.id)}</option>`).join('')}</select>
+      <label class="k" style="display:flex;gap:8px;margin-top:10px"><input type="checkbox" id="cp-m" checked>材料</label><label class="k" style="display:flex;gap:8px"><input type="checkbox" id="cp-r" checked>商品・仕込み品のレシピ</label>
+      <p class="k">単価は元の店舗の値を写します。仕入先や単価が違う場合は、請求書の撮影で更新されます。</p>
+      <div class="ask"><button class="btn" type="button" id="cp-go">写す</button></div><p class="k" id="cp-msg"></p>`);
+    $('cp-go').onclick = async () => {
+      const m = $('cp-m').checked, rc = $('cp-r').checked; if (!m && !rc) { $('cp-msg').textContent = '写すものを選択してください'; return; }
+      $('cp-go').disabled = true; $('cp-msg').textContent = '写しています…';
+      const r = await api({ kind: 'app_copy_shop', from: $('cp-from').value, mats: m, recipes: rc }).catch(() => null);
+      $('cp-go').disabled = false;
+      if (!r || !r.ok) { $('cp-msg').textContent = (r && r.error) || '写せませんでした'; return; }
+      if (r.data) { D = r.data; renderAll(); }
+      $('cp-msg').textContent = `材料 ${r.mats}件・商品 ${r.recipes}件を写しました。` + (r.skip ? `同じ名前の ${r.skip}件はそのままにしました。` : '') + (r.full ? r.full : '');
+    };
   };
   if ($('ac-shop-go')) $('ac-shop-go').onclick = () => { location.href = '/switch?shop=' + encodeURIComponent($('ac-shop').value); };
   // 作ったリンクを、選べる欄・コピー・開くの3つで出す(コピーが使えない画面でも、欄を長押しで写せる)
