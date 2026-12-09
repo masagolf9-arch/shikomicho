@@ -2083,7 +2083,7 @@ function cookDraw() {
   } else body = `<div class="ck-body ck-end"><h2>${esc(p.name)}の工程は以上です</h2><p class="ck-big">${amtLine}</p><button type="button" class="ck-go" data-ckfin>${COOK.stack.length ? '元のレシピに戻る' : '終了する'}</button></div>`;
   const nav = `<div class="ck-nav"><span>${C.step > 0 ? '◀ 前へ' : ''}</span><span class="ck-dots">${[0, ...steps.map((_, i) => i + 1)].map(i => `<i class="${i === C.step ? 'on' : ''}"></i>`).join('')}</span><span>${C.step <= steps.length ? '次へ ▶' : ''}</span></div>`;
   ov.innerHTML = head + body + nav;
-  bindStepImgs(ov); cookFit(ov);
+  bindStepImgs(ov); cookFit(ov); ov.querySelectorAll('.ck-body img').forEach(im => im.addEventListener('load', () => cookFit(ov), { once: true }));
   ov.querySelectorAll('[data-mat]').forEach(li => li.onclick = e => { e.stopPropagation(); const k = li.dataset.mat; C.done[k] = !C.done[k]; cookDraw(); });
   ov.querySelectorAll('[data-sub]').forEach(b => b.onclick = e => { e.stopPropagation(); COOK.stack.push(C); cookOpen(b.dataset.sub, { need: Number(b.dataset.g) || null }); });
   ov.querySelectorAll('[data-sec]').forEach(b => b.onclick = e => { e.stopPropagation(); const sec = Number(b.dataset.sec), label = `${p.name} 工程${C.step}`; const t = { label, end: Date.now() + sec * 1000, rung: false }; t.iv = setInterval(() => { if (!COOK) return; if (!t.rung && Date.now() >= t.end) { t.rung = true; cookBeep(); toast(label + 'の時間です'); } const bar = ov.querySelector('.ck-timers'); if (bar) bar.outerHTML = cookTimerBar(); else if (COOK.timers.length) ov.querySelector('.ck-head').insertAdjacentHTML('afterend', cookTimerBar()); cookBindTimers(ov); }, 1000); COOK.timers.push(t); cookDraw(); });
@@ -2099,8 +2099,11 @@ function cookDraw() {
 // 12/9 作る画面: 文字と材料の大きさを、枠(画面の高さ)に収まるまで少しずつ小さくする(読みやすさのため下限あり)
 function cookFit(ov) {
   const b = ov && ov.querySelector('.ck-body'); if (!b) return;
-  let f = 1; b.style.setProperty('--ckf', 1);
-  while (f > 0.7 && b.scrollHeight > b.clientHeight + 2) { f = Math.round((f - 0.06) * 100) / 100; b.style.setProperty('--ckf', f); }
+  let f = 1; b.classList.remove('ck-dense'); b.style.setProperty('--ckf', 1);
+  const over = () => b.scrollHeight > b.clientHeight + 2;
+  while (f > 0.6 && over()) { f = Math.round((f - 0.05) * 100) / 100; b.style.setProperty('--ckf', f); }
+  // まだ収まらないときは、材料を細かい列に並べ直して、もう一段小さくする(上下に動かさずに見られるように)
+  if (over()) { b.classList.add('ck-dense'); while (f > 0.45 && over()) { f = Math.round((f - 0.05) * 100) / 100; b.style.setProperty('--ckf', f); } }
 }
 window.addEventListener('resize', () => { const ov = document.querySelector('.ck-body'); if (ov) cookFit(ov.parentElement); });
 function cookBindTimers(ov) { ov.querySelectorAll('[data-tm]').forEach(b => b.onclick = e => { e.stopPropagation(); const t = COOK.timers[Number(b.dataset.tm)]; if (!t) return; if (Date.now() < t.end && !confirmIn(b)) return; clearInterval(t.iv); COOK.timers.splice(Number(b.dataset.tm), 1); cookDraw(); }); }

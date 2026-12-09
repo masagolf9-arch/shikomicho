@@ -880,7 +880,7 @@ button.lnk{background:none;border:0;padding:0;color:var(--accent);text-decoratio
 .ck-use b{font-size:16px;color:var(--sub,#666)}
 .ck-mats{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
 .ck-mats li{display:flex;align-items:center;gap:10px;padding:calc(10px * var(--ckf,1)) 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-size:calc(20px * var(--ckf,1));cursor:pointer;flex-wrap:wrap}
-.ck-mats li.done{opacity:.45}.ck-mats li.done .ck-mn{text-decoration:line-through}
+.ck-mats li.done{opacity:.45}.ck-dense .ck-mats{grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:4px}.ck-dense .ck-mats li{gap:6px;padding:4px 8px}.ck-dense h2{margin:0;font-size:18px}.ck-mats li.done .ck-mn{text-decoration:line-through}
 .ck-ck{width:calc(28px * var(--ckf,1));height:calc(28px * var(--ckf,1));border-radius:8px;border:2px solid var(--accent);display:grid;place-items:center;color:#fff;font-weight:700;flex:none}.done .ck-ck{background:var(--accent)}
 .ck-mn{flex:1;min-width:6em;font-weight:600}.ck-ma{font-weight:700;font-variant-numeric:tabular-nums}
 .ck-sub,.ck-timer,.ck-go,.ck-q{font:inherit;font-weight:700;border-radius:14px;cursor:pointer}
@@ -1405,6 +1405,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=262"></script>
+<script src="app.js?v=263"></script>
 </body>
 </html>
