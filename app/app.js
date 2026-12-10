@@ -85,10 +85,10 @@ async function load() {
   try {
     const out = await api({ kind: 'app_data' });
     if (!out.ok) {
-      if (out.error === 'removed') { cache.set(null); D = null; document.querySelectorAll('section').forEach(s => s.hidden = true); return state('<b>この店舗のメンバーから外れています。</b><br>お心当たりがない場合は、店主にご確認ください。' + (CF && !IN_LINE ? '<form method="post" action="/auth/logout" style="margin-top:12px"><button class="btn ghost">ログアウト</button></form>' : '')); }
+      if (out.error === 'removed') { cache.set(null); D = null; document.querySelectorAll('section').forEach(s => s.hidden = true); return state('<b>この店舗のメンバーから外れています。</b><br>お心当たりがない場合は、管理者にご確認ください。' + (CF && !IN_LINE ? '<form method="post" action="/auth/logout" style="margin-top:12px"><button class="btn ghost">ログアウト</button></form>' : '')); }
       if (out.error === 'wait' || out.error === 'login') { cache.set(null); if (D) { D = null; document.querySelectorAll('section').forEach(s => s.hidden = true); } }
       if (out.error === 'devfull') { cache.set(null); D = null; document.querySelectorAll('section').forEach(s => s.hidden = true); return devFullState(out); }
-      if (out.error === 'wait') return state('<b>店主の承認待ちです。</b><br>店主のLINEに閲覧の申請をお送りしました。<br>店主が承認した後、もう一度開いてください。<br><button class="btn ghost" onclick="load()">再読み込み</button>');
+      if (out.error === 'wait') return state('<b>管理者の承認待ちです。</b><br>管理者のLINEに閲覧の申請をお送りしました。<br>管理者が承認した後、もう一度開いてください。<br><button class="btn ghost" onclick="load()">再読み込み</button>');
       if (out.error === 'login' && CF && !IN_LINE) { location.href = '/login?next=' + encodeURIComponent(location.pathname) + (out.why === 'device' ? '&why=device' : ''); return; }
       if (out.error === 'login') { liff.logout(); return state('ログインし直してください。<br><button class="btn" onclick="location.reload()">ログイン</button>'); }
       if (out.error === 'noshop') return state('<b>店舗に登録されていません。</b><br>店舗から届いた招待リンクを開いてください。<br><form method="post" action="/auth/logout" style="margin-top:12px"><button class="btn ghost">別の方法で再ログイン</button></form>');
@@ -125,7 +125,7 @@ function notices() {
   // 運営からのお知らせ(「読みました」を押すまで出す。読んだものはこの端末に覚える)
   let annDone = []; try { annDone = JSON.parse(localStorage.getItem('annDone') || '[]'); } catch (e) {}
   (D.anns || []).filter(a => !annDone.includes(a.id)).forEach(a => list.push({ type: a.important ? 'up' : 'q', html: `<p><b>${esc(a.kind)}: ${esc(a.title)}</b> <span class="k">${new Date(a.at).getMonth() + 1}/${new Date(a.at).getDate()} 運営より</span></p><p style="margin:4px 0;white-space:pre-wrap">${esc(a.body)}</p><div class="ask"><button class="btn ghost sm" type="button" data-ann-ok="${esc(a.id)}">確認しました</button></div>` }));
-  if (D.opsNotice) list.push({ type: 'q', html: `<p><b>お支払いについて</b></p><p class="k">${esc(D.opsNotice)}</p>` });   // 運営からのお知らせ(店主だけ)
+  if (D.opsNotice) list.push({ type: 'q', html: `<p><b>お支払いについて</b></p><p class="k">${esc(D.opsNotice)}</p>` });   // 運営からのお知らせ(管理者だけ)
   for (const u of D.ups) list.push({ type: 'up', html: `<p><b>${esc(u.item)}が値上がり</b></p><p class="k">${esc(u.supplier)} ${esc(u.spec)} ${u.old.toLocaleString()}円 → ${u.now.toLocaleString()}円(+${u.pct}%)</p><div class="ask"><button class="btn ghost" type="button" data-go-mat="up">材料の単価を見る</button><button class="btn ghost" type="button" data-go-cost>原価を見る</button></div>` });
   const needPw = D.products.filter(p => !p.pw);
   if (needPw.length) list.push({ type: 'q', html: `<p><b>1${U}あたりの重さ(${needPw.length}品)</b></p><p class="k">重さを入力すると、1仕込みの個数と1個あたりの原価を計算します。分かる商品だけご入力ください。</p>` +
@@ -617,7 +617,7 @@ function evForm(date) {
 $('ev-add-top').onclick = () => evForm();
 // Googleカレンダーとつなぐ(購読の仕組み。入れるのは1か所でいい)
 function gcalBox() {
-  const c = D.cal || {}; if (!D.me || !D.me.owner) return c.gcal ? '<p class="k" style="margin:12px 0 0">Googleカレンダーの予定も、この表に表示しています(店主が設定)。</p>' : '';
+  const c = D.cal || {}; if (!D.me || !D.me.owner) return c.gcal ? '<p class="k" style="margin:12px 0 0">Googleカレンダーの予定も、この表に表示しています(管理者が設定)。</p>' : '';
   return `<h1 class="sub">Googleカレンダーとの連携 <span class="k" style="font-weight:400;font-size:13px">(任意。連携しなくてもご利用いただけます)</span></h1>
   <div class="card"><p style="margin:0 0 4px"><b>① ピタット原価の予定をGoogleカレンダーに表示する</b></p><p class="k" style="margin:0 0 8px">ピタット原価に登録した納品・催事・休業日が、自動でGoogleカレンダーに表示されます(反映まで数時間かかる場合があります)。</p>
     <div class="ask" style="margin-top:0"><input id="cal-feed" readonly value="${esc(c.feed || '')}" style="flex:1;min-width:0;font-size:13px"><button class="btn ghost sm" type="button" id="cal-copy">コピー</button></div>
@@ -644,7 +644,7 @@ function contactsBox() {
   const cand = [...new Set(sup.concat(tos))].filter(n => !cs.find(c => c.name === n));
   return `${orderOn() ? '<div class="od-entry"><div><b>発注書をつくる</b><span class="k">仕入先を選ぶと、いつもの品と前回の数が出ます。FAXで送れる形で印刷・PDFにします</span></div><button class="btn" type="button" id="od-open">発注書をつくる</button></div>' : ''}${cs.length ? '' : '<p class="k" style="margin:0 0 8px">まだありません。請求書を撮影すると仕入先が自動で登録されます。手入力で追加することもできます</p>'}
     ${cs.map(c => `<div class="contact-row"><b>${esc(c.name)}</b><span class="k">${esc(c.kind)}</span><span class="tel">${c.tel ? `<a href="tel:${esc(c.tel.replace(/[^\\d+]/g, ''))}">☎ ${esc(c.tel)}</a>` : '<span class="k">電話番号未登録</span>'}</span><span class="k">${esc(c.person)}${c.regno ? ` · ${esc(c.regno)}` : ''}${c.fax ? ` · FAX ${esc(c.fax)}` : ''}</span><button class="btn ghost sm" type="button" data-ct-edit="${esc(c.name)}">編集</button>${c.addr ? `<div class="k" style="grid-column:1/-1;margin-top:-4px">住所: ${esc(c.addr)}</div>` : ''}${c.bank || c.number ? `<div class="k" style="grid-column:1/-1;margin-top:-4px">振込先: ${esc([c.bank, c.branch, c.type, c.number, c.holder].filter(Boolean).join(' '))}</div>` : ''}</div>`).join('')}
-    ${cs.length ? '<div class="ask"><button class="btn ghost" type="button" id="ct-add">＋ 仕入先・卸先を追加</button></div>' : ''}<div id="ct-form" style="margin-top:12px"${cs.length ? ' hidden' : ''}><div class="fld"><span class="k">名称</span><input id="ct-name" list="ct-cand" placeholder="仕入先・卸先の名称"><datalist id="ct-cand">${cand.map(n => `<option value="${esc(n)}">`).join('')}</datalist><span class="k">種類</span><div class="seg" id="ct-kind">${['業者', '卸先', 'その他'].map((k, i) => `<button type="button" data-v="${k}" aria-pressed="${i === 0}">${k === '業者' ? '仕入先' : k}</button>`).join('')}</div><span class="k">電話</span><input id="ct-tel" inputmode="tel" placeholder="電話番号"><span class="k">FAX</span><input id="ct-fax" inputmode="tel" placeholder="FAX番号(発注書を送る先)"><span class="k">担当者</span><input id="ct-person" placeholder="担当者名"><span class="k">住所</span><input id="ct-addr" placeholder="住所"><span class="k">登録番号</span><input id="ct-regno" placeholder="T から始まる13桁(インボイス)" autocomplete="off">${noMoney() ? '<span class="k">振込先</span><span class="k">店主と、金額の閲覧権限がある方のみ表示されます</span>' : `<span class="k">振込先</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input id="ct-bank" placeholder="銀行"><input id="ct-branch" placeholder="支店"><select id="ct-type" class="sel"><option value="">種別</option><option>普通</option><option>当座</option></select><input id="ct-number" inputmode="numeric" placeholder="口座番号"><input id="ct-holder" placeholder="名義(カナ)" style="grid-column:1/-1"></div>`}</div><p class="k" style="margin:4px 0 0">請求書を撮影すると、電話番号・担当者・住所・振込先が自動で入力されます(読み取れなかった項目は空欄のままです)</p><div class="ask"><button class="btn" type="button" id="ct-save">連絡先を保存</button><button class="btn ghost" type="button" id="ct-del" hidden>削除</button></div></div>`;
+    ${cs.length ? '<div class="ask"><button class="btn ghost" type="button" id="ct-add">＋ 仕入先・卸先を追加</button></div>' : ''}<div id="ct-form" style="margin-top:12px"${cs.length ? ' hidden' : ''}><div class="fld"><span class="k">名称</span><input id="ct-name" list="ct-cand" placeholder="仕入先・卸先の名称"><datalist id="ct-cand">${cand.map(n => `<option value="${esc(n)}">`).join('')}</datalist><span class="k">種類</span><div class="seg" id="ct-kind">${['業者', '卸先', 'その他'].map((k, i) => `<button type="button" data-v="${k}" aria-pressed="${i === 0}">${k === '業者' ? '仕入先' : k}</button>`).join('')}</div><span class="k">電話</span><input id="ct-tel" inputmode="tel" placeholder="電話番号"><span class="k">FAX</span><input id="ct-fax" inputmode="tel" placeholder="FAX番号(発注書を送る先)"><span class="k">担当者</span><input id="ct-person" placeholder="担当者名"><span class="k">住所</span><input id="ct-addr" placeholder="住所"><span class="k">登録番号</span><input id="ct-regno" placeholder="T から始まる13桁(インボイス)" autocomplete="off">${noMoney() ? '<span class="k">振込先</span><span class="k">管理者と、金額の閲覧権限がある方のみ表示されます</span>' : `<span class="k">振込先</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input id="ct-bank" placeholder="銀行"><input id="ct-branch" placeholder="支店"><select id="ct-type" class="sel"><option value="">種別</option><option>普通</option><option>当座</option></select><input id="ct-number" inputmode="numeric" placeholder="口座番号"><input id="ct-holder" placeholder="名義(カナ)" style="grid-column:1/-1"></div>`}</div><p class="k" style="margin:4px 0 0">請求書を撮影すると、電話番号・担当者・住所・振込先が自動で入力されます(読み取れなかった項目は空欄のままです)</p><div class="ask"><button class="btn" type="button" id="ct-save">連絡先を保存</button><button class="btn ghost" type="button" id="ct-del" hidden>削除</button></div></div>`;
 }
 const ctv = id => { const e = $(id); return e ? e.value.trim() : ''; }, ctset = (id, v) => { const e = $(id); if (e) e.value = v; };
 function bindContacts(root) {
@@ -657,7 +657,7 @@ function bindContacts(root) {
   $('ct-save').onclick = () => { const name = $('ct-name').value.trim(); if (!name) { $('ct-name').focus(); return; } setValueX({ field: 'contact', value: { name, kind: root.querySelector('#ct-kind [aria-pressed="true"]').dataset.v, tel: $('ct-tel').value.trim(), fax: $('ct-fax').value.trim(), person: $('ct-person').value.trim(), addr: $('ct-addr').value.trim(), regno: ctv('ct-regno'), bank: ctv('ct-bank'), branch: ctv('ct-branch'), type: ctv('ct-type'), number: ctv('ct-number'), holder: ctv('ct-holder') } }); };
   $('ct-del').onclick = () => { const name = $('ct-name').value.trim(); if (name && confirmOnce('ct' + name, 'もう一度押すと、この連絡先を削除します')) setValueX({ field: 'contact', value: { name, del: true } }); };
 }
-// ---------- メンバー(店主だけ): 役割・金額の表示/非表示・外す ----------
+// ---------- メンバー(管理者だけ): 役割・金額の表示/非表示・外す ----------
 const MONEY_TABS = ['cost', 'book', 'sales'];
 let mLocked = false, MLOCK = null;   // 金額表示のロック(しばらく使わなければ閉じる)。閉じている間は、金額の閲覧権限がない人と同じ見え方にする
 const noMoney = () => !!(D && D.hideMoney) || mLocked;
@@ -692,7 +692,7 @@ function applyPlanLocks() {
     if (c) c.querySelectorAll('[data-plan-ask]').forEach(b => b.onclick = () => { show('set'); setTimeout(() => { const x = $('ct-text'); if (x) { x.scrollIntoView({ block: 'center' }); x.value = x.value || (PLAN_NEED[f] + 'プランについて詳しく知りたいです。'); } }, 200); });
   });
 }   // しまった機能(伝言・在庫・インスタ)
-// 画面でエラーが起きたら「つまずき」として残す(店主に夕方まとめて届く)
+// 画面でエラーが起きたら「つまずき」として残す(管理者に夕方まとめて届く)
 window.addEventListener('error', e => { try { if (!D) return; api({ kind: 'app_err', text: (cur || '') + ' ' + String(e.message || '').slice(0, 150) }); } catch (x) {} });
 window.addEventListener('unhandledrejection', e => { try { if (!D) return; api({ kind: 'app_err', text: (cur || '') + ' ' + String((e.reason && e.reason.message) || e.reason || '').slice(0, 150) }); } catch (x) {} });
 // 消すボタンを押したら「あとで戻せる/完全に消す」を選んでもらう(LINEの中では確認の窓が出ないので、画面の中で選ぶ)
@@ -734,10 +734,10 @@ function drawMembers(ms, plan, count) {
   const box = $('members-box'), all = ms.filter(m => m.role !== '外した'), live = all.filter(m => !m.nameOnly), names = all.filter(m => m.nameOnly), gone = ms.filter(m => m.role === '外した' && !m.nm);
   const idle = m => { if (!m.last) return ''; const d = Math.round((Date.now() - new Date(m.last)) / DAY); return d >= 90 ? `<span style="color:var(--warn);font-weight:700">${Math.floor(d / 30)}か月利用がありません</span>` : d >= 1 ? `${d}日前` : '今日'; };
   box.innerHTML = `<p style="margin:0 0 4px"><b>${esc((plan || {}).name || '')}プラン</b> <span class="k">${plan && plan.limit ? `ログインする方 ${plan.limit}名まで(現在 ${count}名)` : '人数は無制限です(料金は登録できる端末の台数で決まります)'}${plan && plan.limit && count >= plan.limit ? ' · <span style="color:var(--warn)">上限に達しています。メンバーを削除するか、上位のプランに変更してください</span>' : ''}</span></p><p class="k" style="margin:0 0 8px">メンバーごとに権限(原価・レシピ・売上と経費・衛生・メンバー管理)を設定できます。副店長・スタッフ・パートの標準の権限も用意しています。退職した方は「削除」を押すと、すぐにログインできなくなります(その方が入力した記録は残ります)。1つのIDで同時に利用できる端末は2台までです。</p>
-    <div class="mem-list">${live.map(m => `<div class="mem"${m.allowed ? '' : ' style="opacity:.75"'}>${avatar(m.name, true)}<div class="mb"><b>${esc(m.name)}</b> <span class="pill ${m.role === '店主' ? '' : 'gray'}">${esc(m.role)}</span>${m.allowed ? '' : ' <span class="pill warn">承認待ち</span>'}<span class="k">${m.line ? 'LINE' : 'メール'} · 最終利用日 ${idle(m) || '—'}${m.allowed ? ` · 共用端末の暗証番号 <span data-pinst="${esc(m.uid || '')}">—</span>` : ''}</span></div>
+    <div class="mem-list">${live.map(m => `<div class="mem"${m.allowed ? '' : ' style="opacity:.75"'}>${avatar(m.name, true)}<div class="mb"><b>${esc(m.name)}</b> <span class="pill ${m.role === '店主' ? '' : 'gray'}">${esc(roleName(m.role))}</span>${m.allowed ? '' : ' <span class="pill warn">承認待ち</span>'}<span class="k">${m.line ? 'LINE' : 'メール'} · 最終利用日 ${idle(m) || '—'}${m.allowed ? ` · 共用端末の暗証番号 <span data-pinst="${esc(m.uid || '')}">—</span>` : ''}</span></div>
       <div class="macts">${m.allowed ? (m.role === '店主' ? '<span class="k">すべての操作が可能</span>' : `${D.me.owner && CF ? `<button class="btn ghost sm" type="button" data-pinis="${esc(m.uid || '')}" data-n="${esc(m.name)}">暗証番号を発行</button>` : ''}<button class="btn ghost sm" type="button" data-remove="${m.row}" data-n="${esc(m.name)}">削除</button>`) : `<button class="btn ghost sm" type="button" data-remove="${m.row}" data-n="${esc(m.name)}">却下</button>`}</div></div>`).join('')}</div>
     ${gone.length ? `<details style="margin-top:8px"><summary class="k">削除したメンバー(${gone.length})</summary>${gone.map(m => `<div class="mem" style="opacity:.6">${avatar(m.name, true)}<div class="mb"><b>${esc(m.name)}</b><span class="k">削除済み</span></div><div class="macts"><button class="btn ghost sm" type="button" data-allow="${m.row}">元に戻す</button></div></div>`).join('')}</details>` : ''}
-    <p class="k" style="margin:8px 0 0">ログインして利用する方を追加するには、上の「スタッフを招待するリンク」を送ってください。3か月利用のないメンバーがいる場合は、店主のLINEに確認のお知らせが届きます。</p>
+    <p class="k" style="margin:8px 0 0">ログインして利用する方を追加するには、上の「スタッフを招待するリンク」を送ってください。3か月利用のないメンバーがいる場合は、管理者のLINEに確認のお知らせが届きます。</p>
     <h3 style="margin:16px 0 4px;font-size:15px">共用端末で使うスタッフ</h3>
     <p class="k" style="margin:0 0 8px">厨房の共用端末で記録する方を、お名前で登録します(ログインは不要です)。人数の上限はありません。登録したら「暗証番号を発行」を押し、表示された4桁の番号をご本人に伝えてください。共用端末で記録するときに使います。この方は、ログイン・LINE連携はできません。</p>
     <div class="ask"><input id="nm-in" maxlength="30" placeholder="氏名(例: 山田 花子)" aria-label="共用端末で使う方の氏名" style="flex:1;min-width:0"><button class="btn sm" type="button" id="nm-go">登録</button></div>
@@ -763,7 +763,7 @@ function drawMembers(ms, plan, count) {
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px">${VKS.map(([k, l]) => `<label class="sw"><input type="checkbox" data-vw="${m.row}" data-k="${k}"${!m.view || m.view.includes(k) ? ' checked' : ''}><span></span>${l}</label>`).join('')}</div>
       ${m.viewSet ? `<button class="btn ghost sm" type="button" data-vwauto="${m.row}" style="margin-top:8px">役割の標準に戻す</button>` : ''}</details>`);
   });
-  // 12/10 共用端末の暗証番号: 設定済みかどうかを出し、店主が発行する(番号は発行したときに一度だけ表示)
+  // 12/10 共用端末の暗証番号: 設定済みかどうかを出し、管理者が発行する(番号は発行したときに一度だけ表示)
   if (D.me.owner && CF) {
     api({ kind: 'app_member_pin', act: 'status' }).then(r => { if (!r || !r.ok) return; box.querySelectorAll('[data-pinst]').forEach(el => { el.textContent = r.pins[el.dataset.pinst] ? '設定済み' : '未設定'; }); }).catch(() => {});
     box.querySelectorAll('[data-pinis]').forEach(b => b.onclick = async () => {
@@ -986,7 +986,7 @@ function bindStepImgs(box) {
   });
 }
 // ---------- スタッフ教育(プロ・11/29、12/8 作り直し、12/9 商品のテストをなくす): 商品は 手順書の確認 → 単独作業の承認。理解度テストは衛生とアレルゲンだけ ----------
-// 表示は「済」「未」だけ。店主はスタッフごとの習熟度、スタッフは次の対象と次に行う操作を1つだけ表示する。LINEの通知はしない
+// 表示は「済」「未」だけ。管理者はスタッフごとの習熟度、スタッフは次の対象と次に行う操作を1つだけ表示する。LINEの通知はしない
 let TR = null, trBusy = false, trQuiz = null, trLoading = false, trPerson = null;
 const TR_HK = '衛生とアレルゲン';
 async function trLoad(quiet) {
@@ -1006,13 +1006,13 @@ const yn = v => v ? '<span class="tr-y">済</span>' : '<span class="tr-n">未</s
 function trStepsHtml(who, t) {
   const st = trStep(who, t), cur = !st.read ? 0 : !st.pass ? 1 : !st.ok ? 2 : 3;
   const box = (n, l, v) => `<div class="tr-step${v ? ' done' : n === cur ? ' now' : ''}"><b>${n + 1}</b>${l}<span>${v ? '済' : '未'}</span></div>`;
-  return `<div class="tr-steps">${t === TR_HK ? box(1, '理解度テスト', st.pass) : box(0, '手順書の確認', st.read)}${box(2, '店主の承認(一人で作業)', st.ok)}</div>`;
+  return `<div class="tr-steps">${t === TR_HK ? box(1, '理解度テスト', st.pass) : box(0, '手順書の確認', st.read)}${box(2, '管理者の承認(一人で作業)', st.ok)}</div>`;
 }
 function trActionHtml(t) {
   const st = trStep(TR.me, t);
   if (!st.read) return `${st.chg ? `<p class="k" style="margin:4px 0 6px">${esc(st.chg)}に作り方が変更されました。変更後の手順書を確認してください。</p>` : ''}<button class="btn" type="button" data-trread="${esc(t)}">手順書を確認する</button>`;
   if (!st.pass) return `${st.due ? '<p class="k" style="margin:4px 0 6px">前回の合格から1年がたちました。理解度テストを受け直してください。</p>' : ''}<button class="btn" type="button" data-trq="${esc(t)}">理解度テストを受ける(5問)</button>`;
-  if (!st.ok) return `<p class="k" style="margin:4px 0 0">${t === TR_HK ? '理解度テストは合格です。' : '手順書の確認は済みです。'}店主の承認をお待ちください。</p>`;
+  if (!st.ok) return `<p class="k" style="margin:4px 0 0">${t === TR_HK ? '理解度テストは合格です。' : '手順書の確認は済みです。'}管理者の承認をお待ちください。</p>`;
   return '';
 }
 function renderTrain() {
@@ -1032,7 +1032,7 @@ function renderTrain() {
   if (TR.all) {
     const hkPass = TR.people.filter(p => trStep(p.name, TR_HK).pass).length, flagN = nm => T.filter(t => { const x = trStep(nm, t); return x.chg || x.due; }).length;
     const waits = TR.people.map(p => ({ name: p.name, ts: T.filter(t => { const x = trStep(p.name, t); return x.pass && !x.ok || (t !== TR_HK && x.read && !x.ok); }) })).filter(x => x.ts.length);   // 12/10 承認待ちを上にまとめる
-    box.innerHTML = `${waits.length ? `<div class="card tr-wait"><b style="font-size:18px">承認待ち ${waits.reduce((a, x) => a + x.ts.length, 0)}件</b><p class="k" style="margin:4px 0 8px">手順書の確認や理解度テストが済み、店主の承認を待っています。</p>${waits.map(x => `<div class="row tr-row" style="gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:0"><b>${esc(x.name)}</b> <span class="k">${x.ts.map(esc).join('・')}</span></span><button class="btn sm" type="button" data-trp2="${esc(x.name)}">承認する</button></div>`).join('')}</div>` : ''}<div class="card"><b style="font-size:18px">スタッフの習熟度</b><p class="k" style="margin:4px 0 0">一人で作業してよいと店主が承認した商品の数です。名前を押すと、商品ごとの状況と承認の操作を出します。</p></div>
+    box.innerHTML = `${waits.length ? `<div class="card tr-wait"><b style="font-size:18px">承認待ち ${waits.reduce((a, x) => a + x.ts.length, 0)}件</b><p class="k" style="margin:4px 0 8px">手順書の確認や理解度テストが済み、管理者の承認を待っています。</p>${waits.map(x => `<div class="row tr-row" style="gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:0"><b>${esc(x.name)}</b> <span class="k">${x.ts.map(esc).join('・')}</span></span><button class="btn sm" type="button" data-trp2="${esc(x.name)}">承認する</button></div>`).join('')}</div>` : ''}<div class="card"><b style="font-size:18px">スタッフの習熟度</b><p class="k" style="margin:4px 0 0">一人で作業してよいと管理者が承認した商品の数です。名前を押すと、商品ごとの状況と承認の操作を出します。</p></div>
       ${TR.people.map(p => { const n = T.filter(t => trStep(p.name, t).ok).length, nx = trNext(p.name), wait = T.filter(t => { const x = trStep(p.name, t); return x.pass && !x.ok; }).length;
         return `<div class="card tr-person" role="button" tabindex="0" data-trp="${esc(p.name)}"><span class="tr-av">${esc(p.name.slice(0, 1))}</span><div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.nameOnly ? ' <span class="k">共用端末のみ</span>' : ''}<div class="tr-bar"><i style="width:${Math.round(n / N * 100)}%"></i></div><span class="k">一人で作業できる ${n}/${N}${nx ? ` ・ 次の対象 ${esc(nx)}` : ''}</span>${flagN(p.name) ? `<div><span class="pill warn">確認のやり直し ${flagN(p.name)}</span></div>` : ''}${wait ? `<div><span class="pill warn">承認待ち ${wait}</span></div>` : ''}</div></div>`; }).join('')}
       <div class="card"><div class="row"><span><b>${TR_HK}の理解度テスト</b> <span class="k">合格 ${hkPass}/${TR.people.length}名</span></span>${trStep(TR.me, TR_HK).pass ? '' : `<button class="btn sm" type="button" data-trq="${TR_HK}" style="white-space:nowrap">受ける</button>`}</div></div>`;
@@ -1056,7 +1056,7 @@ function trOneDraw(t) {
   box.innerHTML = `<div class="card"><div class="row"><button class="btn ghost sm" type="button" id="tr-back">← 戻る</button><b style="font-size:18px">${esc(t)}</b><span></span></div>${trStepsHtml(TR.me, t)}${trActionHtml(t)}</div>`;
   $('tr-back').onclick = () => renderTrain(); trBindAct(box); window.scrollTo(0, 0);
 }
-// 店主: 1人の詳細(対象ごとに 手順書・テスト・承認 の済/未と、承認の操作)
+// 管理者: 1人の詳細(対象ごとに 手順書・テスト・承認 の済/未と、承認の操作)
 function trPersonDraw(box) {
   const who = trPerson, T = trTargets(), me = who === TR.me;
   box.innerHTML = `<div class="card"><div class="row"><button class="btn ghost sm" type="button" id="tr-back">← 一覧に戻る</button><b style="font-size:18px">${esc(who)}</b><span></span></div>
@@ -1093,7 +1093,7 @@ function trDraw() {
   const box = $('train-box'), Q = trQuiz; if (!box || !Q) return;
   const R = Q.result, n = Q.qs.length;
   if (R) {
-    box.innerHTML = `<div class="card"><b style="font-size:18px">理解度テスト ${esc(Q.target)}</b><p style="font-size:22px;font-weight:700;margin:8px 0">${R.pass ? '合格' : '不合格'} ${R.n}/${R.total}問</p><p class="k" style="margin:0 0 8px">${R.pass ? (TR && TR.all ? '' : '店主の承認をお待ちください。') : '正答率8割以上で合格です。解説を確認して、もう一度受けてください。'}</p>
+    box.innerHTML = `<div class="card"><b style="font-size:18px">理解度テスト ${esc(Q.target)}</b><p style="font-size:22px;font-weight:700;margin:8px 0">${R.pass ? '合格' : '不合格'} ${R.n}/${R.total}問</p><p class="k" style="margin:0 0 8px">${R.pass ? (TR && TR.all ? '' : '管理者の承認をお待ちください。') : '正答率8割以上で合格です。解説を確認して、もう一度受けてください。'}</p>
       ${Q.qs.map((q, i) => { const rr = R.res[i]; return `<div class="trq ${rr.ok ? 'ok' : 'ng'}"><p><b>問${i + 1}</b> ${esc(q.q)}</p><p class="k" style="margin:4px 0 0"><b>${rr.ok ? '正解' : '不正解'}</b>　正解：${esc(q.choices[rr.a])}<br>${esc(rr.why)}</p></div>`; }).join('')}
       <div class="ask" style="margin-top:12px">${R.pass ? '' : '<button class="btn" type="button" id="trq-again">もう一度受ける</button>'}<button class="btn ghost" type="button" id="trq-back">戻る</button></div></div>`;
     $('trq-back').onclick = () => { trQuiz = null; renderTrain(); };
@@ -1119,7 +1119,7 @@ function trDraw() {
 let EDU = null;
 async function eduLoad() {
   const box = $('hyg-edu'); if (!box) return;
-  if (!D.me || !(D.me.owner || perm('hyg'))) { box.innerHTML = '<p class="k" style="margin:0">教育の記録は、店主と衛生を記録できる方が行えます。</p>'; return; }
+  if (!D.me || !(D.me.owner || perm('hyg'))) { box.innerHTML = '<p class="k" style="margin:0">教育の記録は、管理者と衛生を記録できる方が行えます。</p>'; return; }
   const r = await api({ kind: 'app_edu', op: 'list' }).catch(() => null);
   EDU = r && r.ok ? r : null; renderEdu(r && !r.ok ? r.error : '');
 }
@@ -1141,8 +1141,9 @@ function renderEdu(err) {
     if (!r || !r.ok) { chat((r && r.error) || '記録できませんでした'); return; } EDU = r; renderEdu(); toast('教育の記録を登録しました', 'ok');
   };
   box.querySelectorAll('[data-edel]').forEach(b => b.onclick = async () => { if (!confirmOnce('edu' + b.dataset.edel, 'もう一度押すと、この記録を削除します')) return; const r = await api({ kind: 'app_edu', op: 'del', row: +b.dataset.edel }).catch(() => null); if (!r || !r.ok) { chat((r && r.error) || '削除できませんでした'); return; } EDU = r; renderEdu(); });
-  $('edu-print').onclick = () => openPrint(`<h2>従業員の衛生教育の記録</h2><p>${esc(E.shop)}</p><table class="pt"><tr><th style="width:7em">実施日</th><th style="width:10em">テーマ</th><th>内容</th><th style="width:12em">受けた方</th><th style="width:6em">実施者</th></tr>${E.list.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(x.theme)}</td><td>${esc(x.body)}</td><td>${esc(x.people.join('、'))}</td><td>${esc(x.by)}</td></tr>`).join('') || '<tr><td colspan="5">記録はありません</td></tr>'}</table><p style="margin-top:8px">確認者(店主):　　　　　　　　　</p>`);
+  $('edu-print').onclick = () => openPrint(`<h2>従業員の衛生教育の記録</h2><p>${esc(E.shop)}</p><table class="pt"><tr><th style="width:7em">実施日</th><th style="width:10em">テーマ</th><th>内容</th><th style="width:12em">受けた方</th><th style="width:6em">実施者</th></tr>${E.list.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(x.theme)}</td><td>${esc(x.body)}</td><td>${esc(x.people.join('、'))}</td><td>${esc(x.by)}</td></tr>`).join('') || '<tr><td colspan="5">記録はありません</td></tr>'}</table><p style="margin-top:8px">確認者(管理者):　　　　　　　　　</p>`);
 }
+const roleName = r => r === '店主' ? '管理者' : r;   // 12/10 画面では「管理者」と表示(記録の上の役割名は変えない)
 let howtoSel = null, howtoFromTr = false;   // 12/10 スタッフ教育から手順書を開いたときは、スタッフ教育へ戻る道を出す
 function renderHowto() {
   const box = $('howto-box'); if (!box) return;
@@ -1159,7 +1160,7 @@ function renderHowto() {
   box.innerHTML = `<div class="card" style="grid-column:1/-1">
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost${howtoFromTr ? '' : ' sm'}" type="button" id="howto-back">${howtoFromTr ? '← スタッフ教育に戻る' : '← 一覧に戻る'}</button><b style="font-size:18px">${esc(p.name)}</b></div>
     <div class="set" style="margin-top:12px"><span class="k">仕込み量</span><input id="hq" inputmode="numeric" placeholder="例 60"><span class="k">${U}分</span><button class="btn ghost" type="button" id="hq-go">分量を計算</button></div><div id="hq-out"></div>
-    ${(p.steps || []).length ? `<ol class="steps" style="margin-top:12px">${p.steps.map((st, si) => `<li>${esc(st)}${(p.simgs || [])[si] ? `<div><img class="stimg" data-img="${esc(p.simgs[si])}" alt="手順${si + 1}の写真"></div>` : ''}</li>`).join('')}</ol>` : '<p class="k" style="margin-top:12px">手順は登録されていません。' + (noMoney() ? '店主にご相談ください。' : '「原価」の商品画面から登録できます。') + '</p>'}${trProdHtml(p)}
+    ${(p.steps || []).length ? `<ol class="steps" style="margin-top:12px">${p.steps.map((st, si) => `<li>${esc(st)}${(p.simgs || [])[si] ? `<div><img class="stimg" data-img="${esc(p.simgs[si])}" alt="手順${si + 1}の写真"></div>` : ''}</li>`).join('')}</ol>` : '<p class="k" style="margin-top:12px">手順は登録されていません。' + (noMoney() ? '管理者にご相談ください。' : '「原価」の商品画面から登録できます。') + '</p>'}${trProdHtml(p)}
   </div>`;
   $('howto-back').onclick = () => { howtoSel = null; if (howtoFromTr) { howtoFromTr = false; show('train'); window.scrollTo(0, 0); return; } renderHowto(); };
 
@@ -1168,7 +1169,7 @@ function renderHowto() {
   $('hq-go').onclick = () => {
     const n = +($('hq').value || 0), out = $('hq-out');
     if (!(n > 0)) { out.innerHTML = '<p class="k" style="margin:4px 0 0">製造数を入力してください。</p>'; return; }
-    if (!p.pieces) { out.innerHTML = `<p class="k" style="margin:4px 0 0">1${U}の重さが未入力のため、分量を計算できません。${noMoney() ? '店主に声をかけてください。' : '「原価」のカードで入れられます。'}</p>`; return; }
+    if (!p.pieces) { out.innerHTML = `<p class="k" style="margin:4px 0 0">1${U}の重さが未入力のため、分量を計算できません。${noMoney() ? '管理者に声をかけてください。' : '「原価」のカードで入れられます。'}</p>`; return; }
     const f = n / p.pieces, fq = v => (v >= 20 ? Math.round(v).toLocaleString() : Math.round(v * 10) / 10) + 'g';
     out.innerHTML = `<table style="margin:4px 0 0">${p.rows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${r.grams == null ? (Math.round(r.qty * f * 10) / 10) + esc(r.unit) : fq(r.grams * f)}</td></tr>`).join('')}${canCost ? `<tr><td><b>材料費</b></td><td class="n"><b>${yen(p.batch_cost * f)}</b></td></tr>` : ''}</table>`;
   };
@@ -1300,7 +1301,7 @@ function renderDocBox() {
 }
 // ---------- ネットバンキングの明細(CSV・12/1) ----------
 // 危険を小さくする決まり: ファイルはこの画面の中だけで読む(送らない・保存しない)。口座番号・残高の列は読まない。
-// 送るのは、照らし合わせて店主が選んだ「どの支払いを・何日に済にするか」だけ。
+// 送るのは、照らし合わせて管理者が選んだ「どの支払いを・何日に済にするか」だけ。
 function bankHtml() {
   return `<div class="card db-card"><h2 class="ch">ネットバンキングの明細と照合する</h2>
     <p class="k" style="margin:0 0 8px">ネットバンキングで書き出した入出金明細のファイル(CSV)を選ぶと、引き落とし・未払いの支払いと照らし合わせて、済にする候補を出します。</p>
@@ -1910,7 +1911,7 @@ function renderPdet() {
   costs.querySelectorAll('.prod > .hd, .prod > .big, .prod > .bar').forEach(h => { h.hidden = true; });
   costs.querySelectorAll('.prod .detail').forEach(d => { d.hidden = false; d.querySelectorAll(':scope > table, :scope > details').forEach(x => { x.hidden = true; }); d.querySelectorAll(':scope > div').forEach(x => { if (/^<b>作り方<\/b>/.test(x.innerHTML)) x.hidden = true; }); d.querySelectorAll(':scope > .set').forEach(x => { if (x.querySelector('[data-set],[data-cat],[data-scale]')) x.hidden = true; }); d.querySelectorAll(':scope > p.k').forEach(x => { if (/ホールケーキ/.test(x.textContent)) x.hidden = true; }); d.querySelectorAll('[id^=sqout-]').forEach(x => { x.hidden = true; }); });
 }
-// レシピ票(製造モード): 紙と同じ並び。材料名と分量だけ大きく。店主は「金額も見る」で原体価格・価格・原価率
+// レシピ票(製造モード): 紙と同じ並び。材料名と分量だけ大きく。管理者は「金額も見る」で原体価格・価格・原価率
 function openMk(p) {
   const U = PU(p), mk = $('mk'); let mul = 1, money = false;
   const per = p.pieces || null, fq = v => (v >= 20 ? Math.round(v).toLocaleString() : Math.round(v * 10) / 10) + 'g';
@@ -2788,7 +2789,7 @@ async function specExport(products) {
 const orderOn = () => !!(D && D.connOpts && D.connOpts.order && D.order);
 const jpDay = t => { const d = new Date(t); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`; };
 // 設定の「オプション」: このお店で使っているオプションと、使っていないもの(申し込み方)を並べる
-// オプション: 店主が設定画面でオン・オフする。押すと確認の画面が前に出て、「確定する」で反映する(11/23)
+// オプション: 管理者が設定画面でオン・オフする。押すと確認の画面が前に出て、「確定する」で反映する(11/23)
 const OPT_LIST = [
   { id: 'order', name: '発注書(FAXで送る)', what: '仕入先ごとの発注書を作成し、FAXで送信できます。取引のある品目と前回の数量がすぐに入力されます', go: ['発注書を作成', () => openOrder()] },
   { id: 'ev', name: '出店(催事・キッチンカー)', what: '内訳は催事とキッチンカーです。持ち込み表・準備表、出店先ごとの成績表(A4・Excel)、申込の締め切りと出店日の予定・前日のお知らせを使えます。出店の登録・記録・書類の期限管理は、オプションなしでもご利用いただけます', go: ['出店の画面を開く', () => show('ev')] }
@@ -3471,7 +3472,7 @@ function pickActor() {
     let who = '', pin = '', fin = false; const end = v => { if (fin) return; fin = true; done(v); };
     const step1 = () => {
       openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">記録する方のお名前</h2><p class="k">お名前を押し、ご自身の4桁の暗証番号を入力してください。3分操作がないと、次の記録のときにもう一度お聞きします。</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px">${names.map(n => `<button class="btn ghost" type="button" data-actor="${esc(n)}" style="min-height:56px;font-size:17px">${esc(n)}</button>`).join('') || '<p class="k">登録されている方がいません。店主のスマートフォンの［設定］＞［メンバー］で登録してください。</p>'}</div>`);
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px">${names.map(n => `<button class="btn ghost" type="button" data-actor="${esc(n)}" style="min-height:56px;font-size:17px">${esc(n)}</button>`).join('') || '<p class="k">登録されている方がいません。管理者のスマートフォンの［設定］＞［メンバー］で登録してください。</p>'}</div>`);
       const ov = $('mini-ov');
       ov.querySelectorAll('[data-actor]').forEach(b => b.onclick = () => { who = b.dataset.actor; step2(); });
       bindClose();
@@ -3584,10 +3585,10 @@ async function closeAdmin(msg) {
 // 操作があれば、お金の画面の残り時間をのばす(サーバー側も同じく2分で閉じる)。画面を隠したら(ほかのアプリ・スリープ)すぐ閉じる
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (SH_ELEV) SH_ELEV.last = Date.now(); if (SH_ADMIN) SH_ADMIN.last = Date.now(); if (SH_ACTOR) SH_ACT_AT = Math.max(SH_ACT_AT, Date.now() - 1); }, true));
 document.addEventListener('visibilitychange', () => { if (document.hidden && SH_ELEV) closeElev(''); if (document.hidden && SH_ADMIN) closeAdmin(''); });
-// 12/10 登録できる端末の台数に達して、この端末が止まっているとき。店主には、使っていない端末を外す一覧を出す
+// 12/10 登録できる端末の台数に達して、この端末が止まっているとき。管理者には、使っていない端末を外す一覧を出す
 function devFullState(out) {
   const head = `<b>登録できる端末は${out.limit}台までです。</b><br>使っていない端末を外すか、プランを切り替えてください。`;
-  if (!out.owner) return state(head + '<br><span class="k">端末を外せるのは店主のみです。店主にご連絡ください。</span><br><button class="btn ghost" onclick="load()">再読み込み</button>');
+  if (!out.owner) return state(head + '<br><span class="k">端末を外せるのは管理者のみです。管理者にご連絡ください。</span><br><button class="btn ghost" onclick="load()">再読み込み</button>');
   state(head + `<div id="devfull-list" style="text-align:left;margin-top:12px">${devRows(out.devices || [])}</div><button class="btn ghost" onclick="load()" style="margin-top:8px">再読み込み</button>`);
   bindDevRows($('devfull-list'), () => load());
 }
@@ -3599,14 +3600,14 @@ function bindDevRows(box, after) {
   if (!box) return;
   box.querySelectorAll('[data-dvrm]').forEach(b => twice(b, 'もう一度押すと外します', async () => { const x = await api({ kind: 'app_devices', act: 'remove', id: b.dataset.dvrm }); if (!x.ok) { toast(x.error || '外せませんでした', 'ng'); return; } toast('端末を外しました', 'ok'); after(x); }));
 }
-// 店主のスマートフォン: 設定の「登録している端末」
+// 管理者のスマートフォン: 設定の「登録している端末」
 async function devSetBox() {
   const box = $('dev-set'); if (!box) return;
   const r = await api({ kind: 'app_devices' }).catch(() => null); if (!r || !r.ok) { box.innerHTML = ''; return; }
   box.innerHTML = `<p class="k" style="margin:4px 0 8px">人数は無制限です。登録できる端末は、${esc((D.plan || {}).planName || '')}プランで${r.limit}台までです(現在 ${r.count}台)。スマートフォン・タブレット・パソコンのどれも1台と数えます(LINEは数えません)。使っていない端末を外すと、空きができます。90日使っていない端末は、自動で外れます。</p>${devRows(r.devices || [])}`;
   bindDevRows(box, () => devSetBox());
 }
-// 店主のスマートフォン: 設定の「共用端末」
+// 管理者のスマートフォン: 設定の「共用端末」
 async function sharedSetBox() {
   const box = $('shared-set'); if (!box) return;
   const r = await api({ kind: 'app_shared' }).catch(() => null); if (!r || !r.ok) { box.innerHTML = ''; return; }
@@ -3785,7 +3786,7 @@ function renderJournal() {
     const q = v => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
     const rows = [['日付', '借方勘定科目', '借方金額', '貸方勘定科目', '貸方金額', '摘要']];
     r.sales.forEach(x => rows.push([x[0], '現金', x[1], '売上高', x[1], 'レジの売上(税込)']));
-    r.buys.forEach(b => { const ac = b[7] || '要確認', cr = b[3] === '店主の立替' ? '事業主借' : '現金'; rows.push([b[0], ac, b[6], cr, b[6], [b[1], b[2], b[3] && b[3] !== '店主の立替' && b[3] !== '私用' ? b[3] : ''].filter(Boolean).join(' ')]); });
+    r.buys.forEach(b => { const ac = b[7] || '要確認', cr = b[3] === '管理者の立替' ? '事業主借' : '現金'; rows.push([b[0], ac, b[6], cr, b[6], [b[1], b[2], b[3] && b[3] !== '管理者の立替' && b[3] !== '私用' ? b[3] : ''].filter(Boolean).join(' ')]); });
     (r.regs || []).forEach(x => rows.push(x[1] < 0 ? [x[0], '雑損失', -x[1], '現金', -x[1], '現金の不足 ' + (x[2] || '')] : [x[0], '現金', x[1], '雑収入', x[1], '現金の過剰 ' + (x[2] || '')]));
     rows.splice(1, rows.length - 1, ...rows.slice(1).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
     const csv = '\ufeff' + rows.map(rw => rw.map(q).join(',')).join('\r\n');
@@ -3806,7 +3807,7 @@ async function openAllShops(sel) {
     <h2 style="font-size:15px;margin:16px 0 6px">科目ごとの合計(仕入れ・全店舗)</h2><table style="width:100%;border-collapse:collapse;font-size:13px" border="1" cellpadding="6">${keys.map(k => `<tr><td>${esc(k)}</td><td style="text-align:right">${Y(acct[k])}</td></tr>`).join('')}<tr><td><b>合計</b></td><td style="text-align:right"><b>${Y(keys.reduce((a, k) => a + acct[k], 0))}</b></td></tr></table>`;
   openPrint(html);
 }
-// ---- 金額表示のロック: 店主が決めた分だけさわらないと、帳簿・売上を閉じ、原価画面の金額の列も隠す。開くときは人ごとの4けたの暗証番号 ----
+// ---- 金額表示のロック: 管理者が決めた分だけさわらないと、帳簿・売上を閉じ、原価画面の金額の列も隠す。開くときは人ごとの4けたの暗証番号 ----
 const MLK = 'shikomi:mlast';
 let mlockTimer = null;
 const mlockOn = () => !!(D && MLOCK && MLOCK.min && (D.__masked || !D.hideMoney));
@@ -3841,7 +3842,7 @@ function mlockAsk(next) {
     const pinIn = (id, ph) => `<input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="${ph}" style="font-size:28px;letter-spacing:.4em;text-align:center;width:100%;margin:6px 0">`;
     ov.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="mlk-h" style="max-width:380px;width:100%">
       <h2 id="mlk-h" style="font-family:var(--round);margin:0 0 6px">${mode === 'set' ? '金額表示の暗証番号を設定' : mode === 'reset' ? '暗証番号を再設定' : '金額を表示する'}</h2>
-      <p class="k" style="margin:0 0 6px">${mode === 'set' ? 'ご本人専用の4桁の番号です。店舗のスタッフには教えないでください(1111のような同じ数字や、1234のような連番は使えません)' : mode === 'reset' ? '店主のLINEに届いた6桁の番号と、新しい4桁の暗証番号を入力してください' : '4桁の暗証番号を入力してください'}</p>
+      <p class="k" style="margin:0 0 6px">${mode === 'set' ? 'ご本人専用の4桁の番号です。店舗のスタッフには教えないでください(1111のような同じ数字や、1234のような連番は使えません)' : mode === 'reset' ? '管理者のLINEに届いた6桁の番号と、新しい4桁の暗証番号を入力してください' : '4桁の暗証番号を入力してください'}</p>
       ${mode === 'reset' ? `<input id="mlk-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6けたの数字" style="font-size:22px;text-align:center;width:100%;margin:6px 0">` : ''}
       ${pinIn('mlk-pin', '4けた')}${mode !== 'open' ? pinIn('mlk-pin2', 'もう一度') : ''}
       <p class="k" id="mlk-msg" style="margin:4px 0 8px;color:var(--warn)"></p>
@@ -3878,7 +3879,7 @@ async function pkLoad() {
   PK_KEYS = r.keys; pkBanner();
   const box = $('pk-set'); if (!box) return;
   const day = t => t ? new Date(t).toLocaleDateString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric' }) : '—';
-  box.innerHTML = `<b>顔認証・指紋認証のログイン</b><p class="k" style="margin:6px 0 8px">iPhone・Androidに登録済みの顔認証・指紋認証(Face IDなど)を、そのままログインに使用します。新たに顔や指紋を登録する必要はなく、顔・指紋のデータが端末の外に送られることはありません。設定済みの端末では、メールアドレスとパスワードの入力が不要になります。${D && D.me && D.me.owner ? '<b>店主の方は設定をお願いします。</b>' : ''}</p>
+  box.innerHTML = `<b>顔認証・指紋認証のログイン</b><p class="k" style="margin:6px 0 8px">iPhone・Androidに登録済みの顔認証・指紋認証(Face IDなど)を、そのままログインに使用します。新たに顔や指紋を登録する必要はなく、顔・指紋のデータが端末の外に送られることはありません。設定済みの端末では、メールアドレスとパスワードの入力が不要になります。${D && D.me && D.me.owner ? '<b>管理者の方は設定をお願いします。</b>' : ''}</p>
     ${PK_KEYS.length ? PK_KEYS.map(k => `<div class="ask" style="justify-content:space-between;flex-wrap:wrap"><span>${esc(k.dev || '端末')} <span class="k">設定日 ${day(k.at)}・最終利用日 ${day(k.last)}</span></span><button class="btn ghost sm" type="button" data-pkdel="${esc(k.id)}">削除</button></div>`).join('') : '<p class="k" style="margin:0 0 8px">まだ設定されていません。</p>'}
     <div style="margin-top:8px"><button class="btn sm" type="button" id="pk-add">この端末で顔認証・指紋認証を設定する</button> <span class="k" id="pk-msg"></span></div>`;
   $('pk-add').onclick = pkAdd;
@@ -3895,18 +3896,18 @@ async function pkAdd() {
     toast('この端末の顔認証・指紋認証でログインできるようになりました', 'ok'); pkLoad();
   } catch (e) { const t = e && e.name === 'InvalidStateError' ? 'この端末はすでに設定されています' : e && e.name === 'NotAllowedError' ? '中止しました' : (e && e.message) || '設定できませんでした'; if (m) m.textContent = t; else toast(t); }
 }
-// 店主で、まだ1台も登録していないときは、ホームに1行(「あとで」で1日出さない)
+// 管理者で、まだ1台も登録していないときは、ホームに1行(「あとで」で1日出さない)
 const PK_NUDGE = false;
 function pkBanner() {
   // 独自のドメインに移ると登録し直しになるため、決まるまではホームで勧めない(設定からは使える)
   let b = $('pk-ban'); const want = PK_NUDGE && PK_OK && PK_KEYS && !PK_KEYS.length && D && D.me && D.me.owner && Date.now() - store.get('pkLater', 0) > 86400000;
   if (!want) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'pk-ban'; b.className = 'card'; b.style.cssText = 'display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px'; const t = $('t-today'); t.insertBefore(b, $('mlock-bar') ? $('mlock-bar').nextSibling : t.firstChild); }
-  b.innerHTML = `<span><b>顔認証・指紋認証によるログインを設定してください</b><br><span class="k">端末のFace ID・指紋認証をそのまま使用します。店主アカウントの保護のため、設定をお願いします</span></span><span style="display:flex;gap:8px"><button class="btn ghost sm" type="button" id="pk-later">後で</button><button class="btn sm" type="button" id="pk-ban-add">設定する</button></span>`;
+  b.innerHTML = `<span><b>顔認証・指紋認証によるログインを設定してください</b><br><span class="k">端末のFace ID・指紋認証をそのまま使用します。管理者アカウントの保護のため、設定をお願いします</span></span><span style="display:flex;gap:8px"><button class="btn ghost sm" type="button" id="pk-later">後で</button><button class="btn sm" type="button" id="pk-ban-add">設定する</button></span>`;
   $('pk-later').onclick = () => { store.set('pkLater', Date.now()); b.remove(); };
   $('pk-ban-add').onclick = pkAdd;
 }
-// テスト中のサービスだと了解をもらう(店主だけ・1回)
+// テスト中のサービスだと了解をもらう(管理者だけ・1回)
 function betaAsk() {
   if (!D.betaAsk || $('beta-ov')) return;
   const ov = document.createElement('div'); ov.id = 'beta-ov'; ov.className = 'a2ov'; ov.style.alignItems = 'center';
@@ -3976,7 +3977,7 @@ function show(t, quiet, keep) {
   if (t === 'label') store.set('labelSeen', 1);
   if (!D) return;
   if (mLocked && MONEY_TABS.includes(t) && t !== 'cost') { mlockAsk(t); return; }
-  if (tabLocked(t)) { toast(t === 'cost' ? '原価の画面は、店主が許可した方のみ閲覧できます' : '金額は、店主が表示を許可した方のみ閲覧できます'); t = 'today'; }
+  if (tabLocked(t)) { toast(t === 'cost' ? '原価の画面は、管理者が許可した方のみ閲覧できます' : '金額は、管理者が表示を許可した方のみ閲覧できます'); t = 'today'; }
   if (t !== 'today' && t !== 'set' && (SH(t) || vOff(t))) t = 'today';
   const dir = tabs.indexOf(t) - tabs.indexOf(cur); if (t === 'set' && cur !== 'set') { supPrev = cur; loadSup(); } cur = t;
   if (t === 'ev' && window.__shuttenQ) { const q = window.__shuttenQ; window.__shuttenQ = ''; api({ kind: 'app_shutten', id: q }).then(r => { if (r.ok) evFromNews(r.item); else toast(r.error || 'この募集は掲載を終了しています'); }).catch(() => {}); }
@@ -4147,7 +4148,7 @@ function renderSet() {
     ${!stand && (IN_LINE || a2hsEvt) ? `<p style="margin:0 0 10px"><button class="btn sm" type="button" id="set-a2hs">${IN_LINE ? 'ブラウザで開いて追加する' : 'この端末に追加する'}</button></p>` : ''}
     <div class="a2-cols">${a2col('ios', 'iPhoneの場合')}${a2col('android', 'Androidの場合')}</div>
     ${isPhone ? '' : '<p class="k" style="margin:10px 0 0">パソコンの場合は、ChromeまたはEdgeのアドレスバー右端の「インストール」から追加できます。<button class="lnk" type="button" data-a2="pc">手順を見る</button></p>'}</div>`;
-  $('set-box').innerHTML = '<h1 class="sub">この端末</h1>' + homeIcon + (PK_OK ? '<div class="card" id="pk-set"><b>顔認証・指紋認証のログイン</b><p class="k" style="margin:6px 0 0">読み込んでいます…</p></div>' : '') + (CF ? `<h1 class="sub">使い方ガイド</h1><div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="btn ghost sm" href="/guide/start" target="_blank">初期設定(店主・管理者向け)</a><a class="btn ghost sm" href="/guide/daily" target="_blank">日々の操作(すべての利用者向け)</a><a class="btn ghost sm" href="/guide/faq" target="_blank">よくあるご質問(動画付き)</a><button class="btn ghost sm" type="button" id="hint-again">使い方のヒントを再表示</button></div>` : '') + grp('店舗の運用設定', 'stock', `
+  $('set-box').innerHTML = '<h1 class="sub">この端末</h1>' + homeIcon + (PK_OK ? '<div class="card" id="pk-set"><b>顔認証・指紋認証のログイン</b><p class="k" style="margin:6px 0 0">読み込んでいます…</p></div>' : '') + (CF ? `<h1 class="sub">使い方ガイド</h1><div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="btn ghost sm" href="/guide/start" target="_blank">初期設定(管理者向け)</a><a class="btn ghost sm" href="/guide/daily" target="_blank">日々の操作(すべての利用者向け)</a><a class="btn ghost sm" href="/guide/faq" target="_blank">よくあるご質問(動画付き)</a><button class="btn ghost sm" type="button" id="hint-again">使い方のヒントを再表示</button></div>` : '') + grp('店舗の運用設定', 'stock', `
     ${SH('stock') ? '' : `<div class="set-row"><span>棚卸<br><span class="k">店舗全体で共通</span></span>${seg('cycle', [['毎月', '毎月'], ['年1回', '年1回']], cyc)}</div>`}
     <div class="set-row"><span>JANの事業者コード<br><span class="k">GS1 Japanから貸与された番号(45か49で始まる9けた・10けたなど)。入力すると、食品表示の画面でJANコードを作れます</span></span><span style="display:flex;gap:6px"><input id="set-janpre" inputmode="numeric" maxlength="10" value="${esc((D.shopInfo || {}).janPrefix || '')}" placeholder="例 490000000" style="width:9em"><button class="btn ghost sm" type="button" id="set-janpre-save">保存</button></span></div>
     <div class="set-row"><span>販売方法<br><span class="k">包装販売は食品表示ラベル、対面販売はアレルゲン一覧表が中心です</span></span>${seg('sell', [['pack', '包装販売'], ['face', '対面販売'], ['both', '両方']], (D.shopInfo || {}).sell || 'pack')}</div>
@@ -4164,7 +4165,7 @@ function renderSet() {
     ${D.me && D.me.owner && !isSharedDev() && !SH_ADMIN ? `<div class="set-row" style="display:block"><span>共用端末</span><div id="shared-set"><p class="k">読み込んでいます…</p></div></div>` : ''}
     ${D.me && D.me.owner ? `<div class="set-row" style="display:block"><span>お使いのレジ・会計ソフト<br><span class="k">選んだ道具に合わせて、売上の取り込みと税理士・会計ソフトへの書き出しの手順を表示します。選ばなくても使えます</span></span>${toolsBox('set-tools')}<label class="k" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="set-nudge"${D.toolsNudge !== false ? ' checked' : ''}>毎月3日に、先月の売上の取り込みと税理士に渡すまとめをお知らせする(月に1回)</label></div>` : ''}
     ${D.me && D.me.owner && (D.jobList || []).length ? `<div class="set-row" style="display:block"><span>利用する業務<br><span class="k">選択した業務の画面が、メニューの上位に表示されます。撮影・取り込み一覧・原価・食品表示・衛生・帳簿は常に表示されます。その他の画面は「その他の機能」から開けます</span></span><div class="seg" id="jobs" style="flex-wrap:wrap;margin-top:8px">${D.jobList.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${jobsNow().includes(k)}">${l}</button>`).join('')}</div></div>` : ''}
-    ${D.me && D.me.owner && CF ? `<div class="set-row" style="display:block"><span>店舗のデータを書き出す<br><span class="k">店舗の記録をすべて、いつでも書き出せます(解約時も同様です)。表ごとのCSVはExcelで開けます。店主のみ利用できます</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" type="button" id="exp-all">すべて書き出す</button></div><div id="exp-list" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div></div>` : ''}
+    ${D.me && D.me.owner && CF ? `<div class="set-row" style="display:block"><span>店舗のデータを書き出す<br><span class="k">店舗の記録をすべて、いつでも書き出せます(解約時も同様です)。表ごとのCSVはExcelで開けます。管理者のみ利用できます</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" type="button" id="exp-all">すべて書き出す</button></div><div id="exp-list" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div></div>` : ''}
     ${D.me && D.me.owner && (D.hideable || []).length ? `<div class="set-row" style="display:block"><span>お店で使わない画面<br><span class="k">お店全体で使わない画面を非表示にすると、全員のメニューに表示されなくなります。データは削除されず、いつでも再表示できます。メンバーごとの表示は「メンバー」で設定します</span></span><div class="seg" id="hide-tabs" style="flex-wrap:wrap;margin-top:8px">${D.hideable.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${!(D.hidden || []).includes(k)}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="set-row"><span>業種<br><span class="k">衛生管理計画のひな形と、AIへの補足に使います</span>${(D.words || {}).biz ? '' : '<br><span class="pill">未記入</span>'}</span>${seg('biz', ((D.words || {}).list || []).map(b => [b, b]), (D.words || {}).biz)}</div>
     `) + grp('お知らせ', 'hyg', `
@@ -4310,7 +4311,7 @@ function fixActs(f) {
   if (/[-\d.]+\s*$/.test(f.label) && !/NG$/.test(f.label)) return ['扉を閉め直し、30分後に再測定した', '温度設定を修正した', '詰め込みすぎを解消した', '中身を別の冷蔵庫に移した', '中身を廃棄した', '修理を依頼した'];
   if (/受入/.test(f.label)) return ['返品した', '交換を依頼した', '使用を中止して分けた'];
   if (/加熱/.test(f.label)) return ['再加熱した', '廃棄した'];
-  return ['やり直した', '店主に伝えた', '交換・修理を依頼した'];
+  return ['やり直した', '管理者に伝えた', '交換・修理を依頼した'];
 }
 // 衛生管理計画(手引書に沿った文書・11/29): 祝古屋の計画を見本に。本文・別紙-1(製品の分類)・別紙-2(手洗い)・別紙-3/4(点検表)
 let hpOpen = -1;
@@ -4443,7 +4444,7 @@ function renderHyg() {
   const H = t.health || { cols: [], people: [] }, ppl = H.people.slice();
   if (me && !ppl.some(p => p.name === me)) ppl.unshift({ name: me, rec: null });
   const mark = v => v === '×' ? '<b class="ng">×</b>' : v === '○' ? '○' : '';
-  $('hyg-health').innerHTML = `<p class="k" style="margin:10px 0 4px">作業前に1人ずつ記録します。×が1つでもある場合は、店主にお知らせします。LINEで「体調OK」と送信しても記録できます。</p>
+  $('hyg-health').innerHTML = `<p class="k" style="margin:10px 0 4px">作業前に1人ずつ記録します。×が1つでもある場合は、管理者にお知らせします。LINEで「体調OK」と送信しても記録できます。</p>
     ${ppl.map((p, i) => { const r = p.rec, mine = p.name === me, can = mine || own || (p.nameOnly && perm('hyg'));
       const st = r ? `<span class="pill ${r.j === '要注意' ? 'warn' : r.j === '休み' ? 'gray' : ''}">${r.j === 'OK' ? '記録済み' : esc(r.j)}</span>` : '<span class="pill gray">未記録</span>';
       const body = r ? (r.j === '休み' ? '' : `<div class="hc-marks">${H.cols.map((c, j) => `<span class="hc-m ${r.v[j] === '×' ? 'ng' : ''}">${esc(c)} ${r.v[j] === '×' ? '×' : '○'}</span>`).join('')}</div>`)
@@ -4454,7 +4455,7 @@ function renderHyg() {
   $('hyg-health').querySelectorAll('.hc-t').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.querySelector('b').textContent = on ? '○' : '×'; b.classList.toggle('ng', !on); });
   $('hyg-health').querySelectorAll('[data-hgo]').forEach(b => b.onclick = () => { const i = b.dataset.hgo, marks = [...$('hyg-health').querySelectorAll(`.hc-t[data-hp="${i}"]`)].map(x => x.getAttribute('aria-pressed') === 'true'); setValueX({ field: 'health', value: { person: ppl[i].name, marks } }); });
   $('hyg-health').querySelectorAll('[data-hoff]').forEach(b => b.onclick = () => setValueX({ field: 'health', value: { person: ppl[b.dataset.hoff].name, off: true } }));
-  // 機器と点検の項目(店主)
+  // 機器と点検の項目(管理者)
   const ib = $('hyg-items'); ib.hidden = !own; $('hyg-items-wrap').hidden = !own;
   if (own) {
     ib.innerHTML = `<p class="k" style="margin:10px 0 8px">冷蔵庫・冷凍庫は台数の制限なく、1台ずつ名前を付けて追加できます。ショーケース・温蔵庫・清掃などの点検も追加できます。</p>
@@ -4477,7 +4478,7 @@ function renderHyg() {
   const sel = chips.dataset.m && ms.includes(chips.dataset.m) ? chips.dataset.m : ms[0], M = D.hyg.months[sel];
   chips.innerHTML = ms.map(m => `<button class="chip" type="button" data-m="${m}" aria-pressed="${m === sel}">${+m.slice(5)}月</button>`).join('');
   chips.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { chips.dataset.m = b.dataset.m; renderHyg(); });
-  $('hyg-month').innerHTML = `<div class="row" style="margin-bottom:8px"><span>${M.ok ? `<span class="pill">確認済み</span> <span class="k">${esc(M.ok)}</span>` : '<span class="pill gray">店主の確認待ち</span>'}</span>${own && !M.ok ? '<button class="btn ghost sm" type="button" id="hyg-ok">この月を確認しました</button>' : ''}</div>` + hygTable(sel);
+  $('hyg-month').innerHTML = `<div class="row" style="margin-bottom:8px"><span>${M.ok ? `<span class="pill">確認済み</span> <span class="k">${esc(M.ok)}</span>` : '<span class="pill gray">管理者の確認待ち</span>'}</span>${own && !M.ok ? '<button class="btn ghost sm" type="button" id="hyg-ok">この月を確認しました</button>' : ''}</div>` + hygTable(sel);
   if ($('hyg-ok')) $('hyg-ok').onclick = () => setValueX({ field: 'hygok', value: sel });
   if ($('hyg-hprint')) $('hyg-hprint').onclick = () => hygHealthPrint(sel);
   $('hyg-print').onclick = () => openPrint(`<h2>衛生管理記録</h2><p>${esc(D.shop)} ・ ${sel.replace('-', '年')}月${M.ok ? ' ・ 確認: ' + esc(M.ok) : ' ・ 確認者:　　　　　'}</p>${hygTable(sel)}<p style="font-size:12px">目安: ${t.items.filter(i => i.kind === 'temp').map(i => `${esc(i.name)} ${i.lo ?? ''}〜${i.hi ?? ''}℃`).join(' / ')}</p>`);
@@ -4880,7 +4881,7 @@ function expForm() {
     <p class="k" style="margin:8px 0">売上はそのまま記録し、手数料は「出金」に計上します。売上の記録名(メールの店舗名など)にこの名前が含まれる場合、その販路の売上として集計します。</p>
     ${cf.map((x, i) => `<div class="row" style="padding:4px 0"><span>${esc(x.name)} ${x.rate}%</span><button class="btn ghost sm" type="button" data-cfx="${i}">外す</button></div>`).join('')}
     <div class="mn-add"><input id="cf-name" placeholder="販路の名前(例: 道の駅)" maxlength="20" style="flex:1 1 140px;min-width:0"><input id="cf-rate" inputmode="decimal" placeholder="手数料(%)" style="width:110px"><button class="btn" type="button" id="cf-go">登録</button></div></details>
-  <details style="margin-top:12px"><summary class="k" style="cursor:pointer">レシートのない経費を入力(家賃・電気代など)</summary><div class="mn-add"><input id="ex-date" type="date" value="${new Date().toLocaleDateString('sv-SE')}" aria-label="日付"><input id="ex-item" placeholder="内容(例: 電気代)" maxlength="40"><input id="ex-amt" inputmode="numeric" placeholder="金額(円)"><select id="ex-acct" aria-label="科目"><option value="">科目は自動で判定</option>${(D.expAccts || []).map(a => `<option>${esc(a)}</option>`).join('')}</select>${SH('privatepay') ? '' : `<select id="ex-pay" aria-label="支払額"><option value="shop">店の資金で支払った</option><option value="owner">店主が立て替えた</option><option value="private">店の資金で私用の物を購入した</option></select>`}<button class="btn" type="button" id="ex-go">記録する</button></div><p class="k" style="margin:8px 0 0">${VIA}「経費 電気代 8000」と入力しても記録できます。${SH('privatepay') ? '' : '私用の物は経費にせず「事業主貸」として分けます。'}</p></details>
+  <details style="margin-top:12px"><summary class="k" style="cursor:pointer">レシートのない経費を入力(家賃・電気代など)</summary><div class="mn-add"><input id="ex-date" type="date" value="${new Date().toLocaleDateString('sv-SE')}" aria-label="日付"><input id="ex-item" placeholder="内容(例: 電気代)" maxlength="40"><input id="ex-amt" inputmode="numeric" placeholder="金額(円)"><select id="ex-acct" aria-label="科目"><option value="">科目は自動で判定</option>${(D.expAccts || []).map(a => `<option>${esc(a)}</option>`).join('')}</select>${SH('privatepay') ? '' : `<select id="ex-pay" aria-label="支払額"><option value="shop">店の資金で支払った</option><option value="owner">管理者が立て替えた</option><option value="private">店の資金で私用の物を購入した</option></select>`}<button class="btn" type="button" id="ex-go">記録する</button></div><p class="k" style="margin:8px 0 0">${VIA}「経費 電気代 8000」と入力しても記録できます。${SH('privatepay') ? '' : '私用の物は経費にせず「事業主貸」として分けます。'}</p></details>
   <p class="k" style="margin:12px 0 0">家賃・リース・電気代など、自動で引き落とされる支払いは、帳簿の「自動引き落とし」で登録できます。</p>
   <details style="margin-top:12px"><summary class="k" style="cursor:pointer">経費の科目を追加${(D.expExtra || []).length ? ': ' + D.expExtra.map(esc).join('・') : ''}</summary>
     <p class="k" style="margin:8px 0">標準の科目のほかに、店舗で使用する科目を追加できます(例: 荷造運賃、支払手数料)。</p>
@@ -5147,7 +5148,7 @@ function tagSize(st) {
 }
 const TAG_PMODES = { inc: '税込', both: '税込+本体価格', ex: '本体価格+税込' };
 const TAG_SHOW = [['shop', '店名・ロゴ'], ['photo', '写真'], ['desc', '商品説明'], ['en', '英語'], ['qty', '内容量'], ['life', '日持ち'], ['band', '帯'], ['alg', 'アレルゲン'], ['qr', 'QRコード']];
-const TAG_BANDS = ['季節限定', '人気', '新商品', '数量限定', 'おすすめ', '店主のおすすめ'];
+const TAG_BANDS = ['季節限定', '人気', '新商品', '数量限定', 'おすすめ', '管理者のおすすめ'];
 const ALG_EN = { 'えび': 'Shrimp', 'かに': 'Crab', 'くるみ': 'Walnut', '小麦': 'Wheat', 'そば': 'Buckwheat', '卵': 'Egg', '乳': 'Milk', '乳成分': 'Milk', '落花生': 'Peanut', 'カシューナッツ': 'Cashew', 'アーモンド': 'Almond', 'あわび': 'Abalone', 'いか': 'Squid', 'いくら': 'Salmon roe', 'オレンジ': 'Orange', 'キウイフルーツ': 'Kiwi', '牛肉': 'Beef', 'ごま': 'Sesame', 'さけ': 'Salmon', 'さば': 'Mackerel', '大豆': 'Soybean', '鶏肉': 'Chicken', 'バナナ': 'Banana', '豚肉': 'Pork', 'まつたけ': 'Matsutake', 'もも': 'Peach', 'やまいも': 'Yam', 'りんご': 'Apple', 'ゼラチン': 'Gelatin', 'マカダミアナッツ': 'Macadamia' };
 const TAG_FS = { s: ['小さめ', .86], m: ['標準', 1], l: ['大きめ', 1.14], xl: ['特大', 1.28] };
 const TAG_DEF = { tpl: 'plain', size: 'std', pmode: 'inc', fs: 'm', acc: '', bg: '', show: { shop: 1, photo: 1, desc: 1, en: 0, qty: 1, life: 0, band: 1, alg: 1, qr: 0 } };
@@ -5414,7 +5415,7 @@ function renderPost() {
   if (SH('insta')) { const ld = document.querySelector('#t-post .lead'); if (ld) ld.textContent = '値上げのお知らせ文と、店頭に置くPOP・値札・貼り紙を作成します。'; if ($('post-free')) $('post-free').placeholder = '例: 11月1日からの値上げのお知らせ'; }
   // お店の型
   const bb = $('post-brand');
-  if (bb && !(D.me && D.me.owner)) bb.innerHTML = `<div class="row"><b>店舗のデザイン</b></div><p class="k" style="margin:4px 0 0">ロゴ・店舗の色・書体は、店主が設定します。${b.color || b.logo ? '登録済みのデザインが、画像と印刷物に反映されます。' : ''}</p>`;
+  if (bb && !(D.me && D.me.owner)) bb.innerHTML = `<div class="row"><b>店舗のデザイン</b></div><p class="k" style="margin:4px 0 0">ロゴ・店舗の色・書体は、管理者が設定します。${b.color || b.logo ? '登録済みのデザインが、画像と印刷物に反映されます。' : ''}</p>`;
   else if (bb) {
     bb.innerHTML = `<div class="row"><b>店舗のデザイン</b><span class="k">${b.color || b.font || b.logo ? '登録済み' : '未登録'}</span></div>
       <p class="k" style="margin:4px 0 12px">ロゴ・店舗の色・書体を一度設定すると、画像・POP・値札・貼り紙のすべてに反映されます。他店と同じデザインになることはありません。</p>
@@ -5789,7 +5790,7 @@ function sortDraw() {
   // 12/8 確認待ちは、同じ種類・同じ名前を並べ、まとめて確認できるようにする(【ご注意】のものは1件ずつ)
   const holdHtml = xs => { if (!xs.length) return ''; const key = x => (x.kind || '') + '|' + (x.title || ''); xs = xs.slice().sort((a, b) => key(a).localeCompare(key(b), 'ja') || a.at - b.at);
     const bulkOk = x => !/^【ご注意】/.test(x.result || '') && x.kind !== 'レシピ', okAll = xs.filter(bulkOk), cnt = {}; okAll.forEach(x => cnt[key(x)] = (cnt[key(x)] || 0) + 1); const seen = new Set();
-    return `<h3 style="margin:14px 0 4px;font-size:16px">確認待ち <span class="k">${xs.length}</span></h3><p class="k" style="margin:0 0 6px">店主、またはレシピの編集権限がある方が確認します。読み取った内容が合っていれば、まとめて登録できます。一度確認した材料の袋は、次回から確認なしで登録します。</p>` +
+    return `<h3 style="margin:14px 0 4px;font-size:16px">確認待ち <span class="k">${xs.length}</span></h3><p class="k" style="margin:0 0 6px">管理者、またはレシピの編集権限がある方が確認します。読み取った内容が合っていれば、まとめて登録できます。一度確認した材料の袋は、次回から確認なしで登録します。</p>` +
       (okAll.length >= 2 ? `<div class="ask" style="margin:0 0 6px"><button class="btn" type="button" data-okall="*">まとめて確認して登録(${okAll.length}件)</button>${okAll.length < xs.length ? `<span class="k">【ご注意】の付いたものと、登録済みのレシピの置き換え(${xs.length - okAll.length}件)は、1件ずつ確認してください</span>` : ''}</div>` : '') +
       xs.map(x => { const k = key(x), head = cnt[k] >= 2 && !seen.has(k) ? (seen.add(k), `<div class="ask" style="margin:10px 0 0"><span class="k">「${esc(x.title || '')}」の${esc(x.kind || '')}が${cnt[k]}件あります</span><button class="btn ghost sm" type="button" data-okall="${esc(k)}">この${cnt[k]}件をまとめて確認</button></div>`) : ''; return head + row(x); }).join(''); };
   const grp = (t, xs, note) => xs.length ? `<h3 style="margin:14px 0 4px;font-size:16px">${t} <span class="k">${xs.length}</span></h3>${note ? `<p class="k" style="margin:0 0 4px">${note}</p>` : ''}${xs.map(row).join('')}` : '';
@@ -5913,7 +5914,7 @@ function showShot() {
   openAsk(); addMsg('<span class="k">📷 撮影した写真を送信しました</span>', true); sayShot(out);
 }
 // ---------- 運営の人には、運営の画面への入り口をいつも見える所に出す ----------
-// パソコン: 左のメニューのいちばん下。スマホ: 上の帯の右。運営の人(店主・サポート役)にだけ出す
+// パソコン: 左のメニューのいちばん下。スマホ: 上の帯の右。運営の人(管理者・サポート役)にだけ出す
 const OPS_IC = '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>';
 async function opsMark() {
   if (!CF || IN_LINE) return;
@@ -5985,7 +5986,7 @@ async function renderAccount() {
   if ($('ac-start')) $('ac-start').onclick = async () => {
     const r = await api({ kind: 'app_start_link' });
     if (!r.ok) { $('ac-start-out').textContent = r.error || '作れませんでした'; return; }
-    linkOut($('ac-start-out'), r.link, '新しく利用を始める店舗に送るリンクです(1回限り・7日間有効)。リンクを開いた方が店主として登録され、新しい店舗が作成されます。');
+    linkOut($('ac-start-out'), r.link, '新しく利用を始める店舗に送るリンクです(1回限り・7日間有効)。リンクを開いた方が管理者として登録され、新しい店舗が作成されます。');
   };
   $('ac-inv').onclick = async () => {
     const r = await api({ kind: 'app_new_invite' });

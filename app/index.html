@@ -138,7 +138,7 @@ section[hidden]{display:none}
 .steps2 .add{margin-top:10px;display:flex;gap:8px}
 .steps2 .add input{flex:1;font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);min-width:0}
 .pdet details.setd{margin-top:12px}.pdet details.setd summary{cursor:pointer;font-weight:700;color:var(--ink-2)}
-/* レシピ票(製造モード): 紙と同じ並び。材料名と分量だけ、大きな文字。店主は金額も */
+/* レシピ票(製造モード): 紙と同じ並び。材料名と分量だけ、大きな文字。管理者は金額も */
 .mk{position:fixed;inset:0;z-index:70;background:var(--card);color:var(--ink);overflow:auto;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
 .mk .mkt{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;max-width:980px;margin-inline:auto}
 .mk h2{font-family:var(--round);font-size:clamp(24px,3.4vw,32px);margin:0}
@@ -1251,7 +1251,7 @@ body.pdet-on{overflow:hidden}
   </section>
 
   <section id="t-train" hidden>
-    <div class="ph"><div><h1>スタッフ教育</h1><p class="lead">作り方の手順書の確認、衛生とアレルゲンの理解度テスト、一人で作業してよいかの店主の承認で、スタッフごとの習熟度を記録します。</p></div></div>
+    <div class="ph"><div><h1>スタッフ教育</h1><p class="lead">作り方の手順書の確認、衛生とアレルゲンの理解度テスト、一人で作業してよいかの管理者の承認で、スタッフごとの習熟度を記録します。</p></div></div>
     <div class="stack" id="train-box"></div>
   </section>
   <section id="t-proto" hidden>
@@ -1298,7 +1298,7 @@ body.pdet-on{overflow:hidden}
     <div class="card" id="hyg-health"></div>
     <h1 class="sub hy-sh">点検表 <span class="k">衛生管理計画の別紙-3・4</span></h1>
     <div class="card" id="hyg-chk"></div>
-    <div id="hyg-items-wrap" hidden><h1 class="sub hy-sh">記録する項目 <span class="k">店主のみ</span></h1>
+    <div id="hyg-items-wrap" hidden><h1 class="sub hy-sh">記録する項目 <span class="k">管理者のみ</span></h1>
     <div class="card" id="hyg-items" hidden></div></div>
     <h1 class="sub" id="hyg-plan-h">衛生管理計画</h1>
     <div class="card" id="hyg-plan"></div>
@@ -1406,6 +1406,6 @@ body.pdet-on{overflow:hidden}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="app.js?v=281"></script>
+<script src="app.js?v=282"></script>
 </body>
 </html>
