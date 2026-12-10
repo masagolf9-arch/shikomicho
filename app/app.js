@@ -739,7 +739,7 @@ function drawMembers(ms, plan, count) {
     ${gone.length ? `<details style="margin-top:8px"><summary class="k">削除したメンバー(${gone.length})</summary>${gone.map(m => `<div class="mem" style="opacity:.6">${avatar(m.name, true)}<div class="mb"><b>${esc(m.name)}</b><span class="k">削除済み</span></div><div class="macts"><button class="btn ghost sm" type="button" data-allow="${m.row}">元に戻す</button></div></div>`).join('')}</details>` : ''}
     <p class="k" style="margin:8px 0 0">ログインして利用する方を追加するには、上の「スタッフを招待するリンク」を送ってください。3か月利用のないメンバーがいる場合は、店主のLINEに確認のお知らせが届きます。</p>
     <h3 style="margin:16px 0 4px;font-size:15px">共用端末で使うスタッフ</h3>
-    <p class="k" style="margin:0 0 8px">ご自身のスマートフォンを使わず、厨房の共用端末だけで記録する方(パート・アルバイトなど)を、お名前で登録します。人数の上限はありません。登録したら「暗証番号を発行」を押し、表示された4桁の番号をご本人に伝えてください。共用端末で記録するときに使います。この方は、ログイン・LINE連携はできません。</p>
+    <p class="k" style="margin:0 0 8px">厨房の共用端末で記録する方を、お名前で登録します(ログインは不要です)。人数の上限はありません。登録したら「暗証番号を発行」を押し、表示された4桁の番号をご本人に伝えてください。共用端末で記録するときに使います。この方は、ログイン・LINE連携はできません。</p>
     <div class="ask"><input id="nm-in" maxlength="30" placeholder="氏名(例: 山田 花子)" aria-label="共用端末で使う方の氏名" style="flex:1;min-width:0"><button class="btn sm" type="button" id="nm-go">登録</button></div>
     ${names.length ? `<div class="mem-list" style="margin-top:8px">${names.map(m => `<div class="mem">${avatar(m.name, true)}<div class="mb"><b>${esc(m.name)}</b> <span class="pill gray">共用端末のみ</span><span class="k">登録日 ${esc(m.since || '—')} · 暗証番号 <span data-pinst="${esc(m.uid || '')}">—</span></span></div><div class="macts">${D.me.owner && CF ? `<button class="btn ghost sm" type="button" data-pinis="${esc(m.uid || '')}" data-n="${esc(m.name)}">暗証番号を発行</button>` : ''}<button class="btn ghost sm" type="button" data-remove="${m.row}" data-n="${esc(m.name)}">削除</button></div></div>`).join('')}</div>` : '<p class="k" style="margin:8px 0 0">登録はありません。</p>'}`;
   const nmGo = () => { const v = ($('nm-in').value || '').trim(); if (!v) { $('nm-in').focus(); return; } act(0, 'addname', v); };
@@ -1006,7 +1006,7 @@ const yn = v => v ? '<span class="tr-y">済</span>' : '<span class="tr-n">未</s
 function trStepsHtml(who, t) {
   const st = trStep(who, t), cur = !st.read ? 0 : !st.pass ? 1 : !st.ok ? 2 : 3;
   const box = (n, l, v) => `<div class="tr-step${v ? ' done' : n === cur ? ' now' : ''}"><b>${n + 1}</b>${l}<span>${v ? '済' : '未'}</span></div>`;
-  return `<div class="tr-steps">${t === TR_HK ? box(1, '理解度テスト', st.pass) : box(0, '手順書の確認', st.read)}${box(2, '単独作業の承認', st.ok)}</div>`;
+  return `<div class="tr-steps">${t === TR_HK ? box(1, '理解度テスト', st.pass) : box(0, '手順書の確認', st.read)}${box(2, '店主の承認(一人で作業)', st.ok)}</div>`;
 }
 function trActionHtml(t) {
   const st = trStep(TR.me, t);
@@ -1031,17 +1031,19 @@ function renderTrain() {
   if (TR.all && trPerson) { trPersonDraw(box); return; }
   if (TR.all) {
     const hkPass = TR.people.filter(p => trStep(p.name, TR_HK).pass).length, flagN = nm => T.filter(t => { const x = trStep(nm, t); return x.chg || x.due; }).length;
-    box.innerHTML = `<div class="card"><b style="font-size:18px">スタッフの習熟度</b><p class="k" style="margin:4px 0 0">単独作業の承認が済んだ商品の数です。押すと、商品ごとの状況と承認の操作を表示します。</p></div>
+    const waits = TR.people.map(p => ({ name: p.name, ts: T.filter(t => { const x = trStep(p.name, t); return x.pass && !x.ok || (t !== TR_HK && x.read && !x.ok); }) })).filter(x => x.ts.length);   // 12/10 承認待ちを上にまとめる
+    box.innerHTML = `${waits.length ? `<div class="card tr-wait"><b style="font-size:18px">承認待ち ${waits.reduce((a, x) => a + x.ts.length, 0)}件</b><p class="k" style="margin:4px 0 8px">手順書の確認や理解度テストが済み、店主の承認を待っています。</p>${waits.map(x => `<div class="row tr-row" style="gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:0"><b>${esc(x.name)}</b> <span class="k">${x.ts.map(esc).join('・')}</span></span><button class="btn sm" type="button" data-trp2="${esc(x.name)}">承認する</button></div>`).join('')}</div>` : ''}<div class="card"><b style="font-size:18px">スタッフの習熟度</b><p class="k" style="margin:4px 0 0">一人で作業してよいと店主が承認した商品の数です。名前を押すと、商品ごとの状況と承認の操作を出します。</p></div>
       ${TR.people.map(p => { const n = T.filter(t => trStep(p.name, t).ok).length, nx = trNext(p.name), wait = T.filter(t => { const x = trStep(p.name, t); return x.pass && !x.ok; }).length;
-        return `<div class="card tr-person" role="button" tabindex="0" data-trp="${esc(p.name)}"><span class="tr-av">${esc(p.name.slice(0, 1))}</span><div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.nameOnly ? ' <span class="k">共用端末のみ</span>' : ''}<div class="tr-bar"><i style="width:${Math.round(n / N * 100)}%"></i></div><span class="k">単独作業 済 ${n}/${N}${nx ? ` ・ 次の対象 ${esc(nx)}` : ''}</span>${flagN(p.name) ? `<div><span class="pill warn">確認のやり直し ${flagN(p.name)}</span></div>` : ''}${wait ? `<div><span class="pill warn">承認待ち ${wait}</span></div>` : ''}</div></div>`; }).join('')}
+        return `<div class="card tr-person" role="button" tabindex="0" data-trp="${esc(p.name)}"><span class="tr-av">${esc(p.name.slice(0, 1))}</span><div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.nameOnly ? ' <span class="k">共用端末のみ</span>' : ''}<div class="tr-bar"><i style="width:${Math.round(n / N * 100)}%"></i></div><span class="k">一人で作業できる ${n}/${N}${nx ? ` ・ 次の対象 ${esc(nx)}` : ''}</span>${flagN(p.name) ? `<div><span class="pill warn">確認のやり直し ${flagN(p.name)}</span></div>` : ''}${wait ? `<div><span class="pill warn">承認待ち ${wait}</span></div>` : ''}</div></div>`; }).join('')}
       <div class="card"><div class="row"><span><b>${TR_HK}の理解度テスト</b> <span class="k">合格 ${hkPass}/${TR.people.length}名</span></span>${trStep(TR.me, TR_HK).pass ? '' : `<button class="btn sm" type="button" data-trq="${TR_HK}" style="white-space:nowrap">受ける</button>`}</div></div>`;
+    box.querySelectorAll('[data-trp2]').forEach(b => b.onclick = () => { trPerson = b.dataset.trp2; renderTrain(); window.scrollTo(0, 0); });
     box.querySelectorAll('[data-trp]').forEach(c => { const go = () => { trPerson = c.dataset.trp; renderTrain(); window.scrollTo(0, 0); }; c.onclick = go; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     trBindAct(box); return;
   }
   // スタッフ: 次の対象と、次に行う操作を1つだけ
   const nx = trNext(TR.me);
   box.innerHTML = `${isSharedDev() ? `<div class="card"><div class="row"><span>受験者: <b>${esc(TR.me)}</b></span><button class="btn ghost sm" type="button" id="tr-chg">変更</button></div></div>` : ''}
-    <div class="card"><b style="font-size:18px">${esc(TR.me)}さんの習熟度</b><p class="k" style="margin:4px 0 0">単独作業 済 ${T.filter(t => trStep(TR.me, t).ok).length}/${N}</p></div>
+    <div class="card"><b style="font-size:18px">${esc(TR.me)}さんの習熟度</b><p class="k" style="margin:4px 0 0">一人で作業できる ${T.filter(t => trStep(TR.me, t).ok).length}/${N}</p></div>
     ${nx ? `<div class="card"><span class="k">次の対象</span><div style="font-size:18px;font-weight:700;margin:2px 0 8px">${esc(nx)}</div>${trStepsHtml(TR.me, nx)}${trActionHtml(nx)}</div>` : '<div class="card"><p style="margin:0">すべての対象で、単独作業の承認が済んでいます。</p></div>'}
     <div class="card">${T.map(t => { const st = trStep(TR.me, t); return `<div class="row tr-row"><span>${esc(t)}</span><span>${trFlag(st)}${!st.ok && st.pass ? '<span class="k">承認待ち</span> ' : ''}${yn(st.ok)}${(!st.ok || st.chg || st.due) && t !== nx ? ` <button class="btn ghost sm" type="button" data-trgo="${esc(t)}">開く</button>` : ''}</span></div>`; }).join('')}</div>`;
   if ($('tr-chg')) $('tr-chg').onclick = () => { SH_ACTOR = ''; SH_ACT_TOK = ''; TR = null; renderShared(); renderTrain(); };
@@ -1066,7 +1068,7 @@ function trPersonDraw(box) {
 }
 function trBindAct(box) {
   box.querySelectorAll('[data-trq]').forEach(b => b.onclick = () => trStart(b.dataset.trq));
-  box.querySelectorAll('[data-trread]').forEach(b => b.onclick = () => { howtoSel = b.dataset.trread; show('howto'); });
+  box.querySelectorAll('[data-trread]').forEach(b => b.onclick = () => { howtoSel = b.dataset.trread; howtoFromTr = true; show('howto'); window.scrollTo(0, 0); });
   box.querySelectorAll('[data-trok]').forEach(b => b.onclick = () => trAct({ op: b.dataset.on === '1' ? 'ok' : 'unok', person: b.dataset.trok, target: b.dataset.t }));
 }
 function trProdHtml(p) {
@@ -1141,7 +1143,7 @@ function renderEdu(err) {
   box.querySelectorAll('[data-edel]').forEach(b => b.onclick = async () => { if (!confirmOnce('edu' + b.dataset.edel, 'もう一度押すと、この記録を削除します')) return; const r = await api({ kind: 'app_edu', op: 'del', row: +b.dataset.edel }).catch(() => null); if (!r || !r.ok) { chat((r && r.error) || '削除できませんでした'); return; } EDU = r; renderEdu(); });
   $('edu-print').onclick = () => openPrint(`<h2>従業員の衛生教育の記録</h2><p>${esc(E.shop)}</p><table class="pt"><tr><th style="width:7em">実施日</th><th style="width:10em">テーマ</th><th>内容</th><th style="width:12em">受けた方</th><th style="width:6em">実施者</th></tr>${E.list.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(x.theme)}</td><td>${esc(x.body)}</td><td>${esc(x.people.join('、'))}</td><td>${esc(x.by)}</td></tr>`).join('') || '<tr><td colspan="5">記録はありません</td></tr>'}</table><p style="margin-top:8px">確認者(店主):　　　　　　　　　</p>`);
 }
-let howtoSel = null;
+let howtoSel = null, howtoFromTr = false;   // 12/10 スタッフ教育から手順書を開いたときは、スタッフ教育へ戻る道を出す
 function renderHowto() {
   const box = $('howto-box'); if (!box) return;
   const ps = D.products.filter(p => p.kind !== 'part');
@@ -1155,13 +1157,13 @@ function renderHowto() {
   }
   const p = sel, canCost = !noMoney() && p.batch_cost != null;
   box.innerHTML = `<div class="card" style="grid-column:1/-1">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="howto-back">← 一覧に戻る</button><b style="font-size:18px">${esc(p.name)}</b></div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn ghost${howtoFromTr ? '' : ' sm'}" type="button" id="howto-back">${howtoFromTr ? '← スタッフ教育に戻る' : '← 一覧に戻る'}</button><b style="font-size:18px">${esc(p.name)}</b></div>
     <div class="set" style="margin-top:12px"><span class="k">仕込み量</span><input id="hq" inputmode="numeric" placeholder="例 60"><span class="k">${U}分</span><button class="btn ghost" type="button" id="hq-go">分量を計算</button></div><div id="hq-out"></div>
     ${(p.steps || []).length ? `<ol class="steps" style="margin-top:12px">${p.steps.map((st, si) => `<li>${esc(st)}${(p.simgs || [])[si] ? `<div><img class="stimg" data-img="${esc(p.simgs[si])}" alt="手順${si + 1}の写真"></div>` : ''}</li>`).join('')}</ol>` : '<p class="k" style="margin-top:12px">手順は登録されていません。' + (noMoney() ? '店主にご相談ください。' : '「原価」の商品画面から登録できます。') + '</p>'}${trProdHtml(p)}
   </div>`;
-  $('howto-back').onclick = () => { howtoSel = null; renderHowto(); };
+  $('howto-back').onclick = () => { howtoSel = null; if (howtoFromTr) { howtoFromTr = false; show('train'); window.scrollTo(0, 0); return; } renderHowto(); };
 
-  if ($('tr-read')) $('tr-read').onclick = () => trAct({ op: 'read', target: p.name });
+  if ($('tr-read')) $('tr-read').onclick = () => trAct({ op: 'read', target: p.name }, howtoFromTr ? () => { howtoSel = null; howtoFromTr = false; toast('手順書の確認を記録しました', 'ok'); show('train'); window.scrollTo(0, 0); } : null);
 
   $('hq-go').onclick = () => {
     const n = +($('hq').value || 0), out = $('hq-out');
@@ -3406,19 +3408,22 @@ function ptDraw() {
         ${cost ? `<tr><th>売値(税込)</th><td><input id="pt-sell" inputmode="numeric" value="${cur.price || ''}" placeholder="円"${made ? ' disabled' : ''}> 円</td></tr>
         <tr><th>原価</th><td>${cur.calc.per != null ? `1個 <b>${yen1(cur.calc.per)}</b>` : ''}${cur.calc.batch ? `<span class="k">(全体 ${yen(cur.calc.batch)}${cur.calc.unknown.length ? '・未登録の材料を除く' : ''})</span>` : '—'}</td></tr>
         <tr><th>原価率</th><td>${cur.calc.rate != null ? `<b>${cur.calc.rate}%</b>` : '—'}${cur.calc.guide ? `<span class="k">(目標${cur.calc.target}%の売値の目安 ${yen(cur.calc.guide)})</span>` : ''}</td></tr>` : ''}
-        <tr><th>できる数</th><td><input id="pt-pieces" inputmode="numeric" value="${cur.pieces || ''}" placeholder="例: 8"${made ? ' disabled' : ''}> 個</td></tr></table>
+        <tr><th>できる数</th><td><input id="pt-pieces" inputmode="numeric" value="${cur.pieces || ''}" placeholder="例: 8"${made ? ' disabled' : ''}> 個</td></tr>
+        <tr><th>1個の重さ</th><td><input id="pt-pw" inputmode="decimal" value="${cur.pw || ''}" placeholder="例: 45"${made ? ' disabled' : ''}> g <span class="k">食品表示の内容量のもとになります</span></td></tr></table>
       <datalist id="pt-mats">${(PT.mats || []).map(m => `<option value="${esc(m)}">`).join('')}</datalist><datalist id="pt-units">${PT_UNITS.map(u => `<option value="${u}">`).join('')}</datalist>
       <div class="pt-ing pt-ing-h"><span>材料名</span><span>分量</span>${cost ? '<span>原体価格</span><span>価格</span>' : ''}<span></span></div>
       <div id="pt-ings" class="${cost ? 'pt-c' : ''}">${(cur.ings.length ? cur.ings : [['', '', 'g']]).map((g, i) => ptIngRow(g, made, cost ? (cur.calc.rows || [])[i] || {} : null)).join('')}</div>
       ${made ? '' : '<div class="ask" style="margin:8px 0 0"><button class="btn ghost sm" type="button" id="pt-add">材料を足す</button><button class="btn ghost sm" type="button" id="pt-addh">見出しを足す</button></div>'}
       <p class="k" style="margin:6px 0 0">見出し(「生地」「ゼリー」など)で材料を分けられます。${cost ? '原体価格は材料の画面に登録した単価、価格はその分量の金額です。' : ''}</p>
+      <label class="pt-memo-in">作り方(1行に1手順)<textarea id="pt-steps" rows="4" maxlength="3000" placeholder="例:&#10;卵と砂糖をすり混ぜる&#10;薄力粉を加えて混ぜる&#10;170℃で12分焼く"${made ? ' disabled' : ''}>${esc((cur.steps || []).join('\n'))}</textarea></label>
+      <p class="k" style="margin:4px 0 0">商品にすると、作り方の画面にそのまま入ります。</p>
       <label class="pt-memo-in">ひと言の記録<textarea id="pt-memo" rows="2" maxlength="300" placeholder="味・食感・仕上がりなど"${made ? ' disabled' : ''}>${esc(cur.memo || '')}</textarea></label>
       <div class="ask" style="margin:8px 0 0;flex-wrap:wrap">${made ? '' : '<button class="btn" type="button" id="pt-save">保存する</button>'}<button class="btn ghost" type="button" id="pt-img">${cur.img ? '写真を撮り直す' : '写真を付ける'}</button>${own && R.length > 1 && !made ? '<button class="btn ghost" type="button" id="pt-delr">この回を削除</button>' : ''}${own && R.length === 1 ? '<button class="btn ghost" type="button" id="pt-del">試作を削除</button>' : ''}</div></div>`;
   const set = r => { if (!r.ok) { toast(r.error || 'できませんでした', 'ng'); return false; } if (r.items) PT.items = r.items; if (r.item) PTI = r.item; if (r.msg) toast(r.msg, 'ok'); return true; };
   $('pt-back').onclick = () => { PTI = null; renderProto(); window.scrollTo(0, 0); };
   box.querySelectorAll('[data-rn]').forEach(b => b.onclick = () => { ptN = Number(b.dataset.rn); ptDraw(); });
   const gather = () => [...box.querySelectorAll('#pt-ings .pt-ing')].map(x => x.classList.contains('pt-h') ? [x.querySelector('[data-k=n]').value.trim(), '', '見出し'] : [x.querySelector('[data-k=n]').value.trim(), x.querySelector('[data-k=q]').value.trim(), x.querySelector('[data-k=u]').value.trim() || 'g']).filter(x => x[0]);
-  const save = async quiet => { const b = { kind: 'app_proto', op: 'save', id: it.id, n: ptN, ings: gather(), pieces: $('pt-pieces').value, memo: $('pt-memo').value }; if ($('pt-sell')) b.price = $('pt-sell').value; const r = await api(b); if (quiet && r.ok) r.msg = ''; return set(r); };
+  const save = async quiet => { const b = { kind: 'app_proto', op: 'save', id: it.id, n: ptN, ings: gather(), pieces: $('pt-pieces').value, pw: $('pt-pw').value, steps: $('pt-steps').value, memo: $('pt-memo').value }; if ($('pt-sell')) b.price = $('pt-sell').value; const r = await api(b); if (quiet && r.ok) r.msg = ''; return set(r); };
   if ($('pt-save')) $('pt-save').onclick = async () => { if (await save()) ptDraw(); };
   if ($('pt-add')) $('pt-add').onclick = () => { $('pt-ings').insertAdjacentHTML('beforeend', ptIngRow(['', '', 'g'], false, cost ? {} : null)); ptIngBind(); };
   if ($('pt-addh')) $('pt-addh').onclick = () => { $('pt-ings').insertAdjacentHTML('beforeend', ptIngRow(['', '', '見出し'], false, cost ? {} : null)); ptIngBind(); };
@@ -3427,13 +3432,28 @@ function ptDraw() {
   if ($('pt-st')) $('pt-st').onclick = async () => { if (set(await api({ kind: 'app_proto', op: 'st', id: it.id, st: it.st === '見送り' ? '試作中' : '見送り' }))) ptDraw(); };
   $('pt-rn').onclick = () => { openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">試作の名前</h2><input id="pt-rn-in" maxlength="40" value="${esc(it.name)}" style="width:100%"><div class="ask"><button class="btn" type="button" id="pt-rn-ok">変更する</button></div>`); $('pt-rn-ok').onclick = async () => { if (set(await api({ kind: 'app_proto', op: 'name', id: it.id, title: $('pt-rn-in').value }))) { closeSheet(); ptDraw(); } }; };
   if ($('pt-make')) $('pt-make').onclick = () => {
-    openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">商品にする</h2><p class="k">第${ptN}回の配合で商品を登録します。原価・食品表示の下書き・値札は、商品の画面から確認できます。試作の記録は残ります。</p><label>商品の名前<input id="pt-mk-in" maxlength="40" value="${esc(it.name)}" style="width:100%"></label><div class="ask"><button class="btn" type="button" id="pt-mk-ok">第${ptN}回の配合で登録する</button></div>`);
-    $('pt-mk-ok').onclick = async () => { if (!(await save(true))) return; const r = await api({ kind: 'app_proto', op: 'make', id: it.id, n: ptN, title: $('pt-mk-in').value }); if (!set(r)) return; closeSheet(); if (r.data) { D = r.data; renderAll(); } ptDraw(); };
+    openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">商品にする</h2><p class="k">第${ptN}回の配合・できる数・1個の重さ・売価・作り方${cur.img ? '・写真(値札の写真として)' : ''}を引き継いで、商品を登録します。原価と食品表示の下書きも作ります。試作の記録は残ります。</p><label>商品の名前<input id="pt-mk-in" maxlength="40" value="${esc(it.name)}" style="width:100%"></label><div class="ask"><button class="btn" type="button" id="pt-mk-ok">第${ptN}回の配合で登録する</button></div>`);
+    $('pt-mk-ok').onclick = async () => {
+      if (!(await save(true))) return; const r = await api({ kind: 'app_proto', op: 'make', id: it.id, n: ptN, title: $('pt-mk-in').value }); if (!set(r)) return;
+      const mk = r.made || {}; let photo = false;
+      if (mk.img) { try { const src = await tagImgSrc(mk.img), m = /^data:([^;]+);base64,(.+)$/.exec(src || ''); if (m) { const x = await api({ kind: 'app_img', tag: true, product: mk.product, image: m[2], type: m[1] }); photo = !!x.ok; if (x.ok && x.data) r.data = x.data; } } catch (e) {} }   // 12/10 試作の写真を値札の写真に(別の写真として写す)
+      closeSheet(); if (r.data) { D = r.data; renderAll(); } ptDraw(); ptMadeSheet(mk, photo);
+    };
   };
   const img = $('pt-img'); if (img) img.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = async () => { const fl = inp.files[0]; if (!fl) return; try { const img64 = await shrinkStep(fl); const r = await api({ kind: 'app_img', proto: it.id, n: ptN, image: img64, type: 'image/jpeg' }); if (!r.ok) { toast(r.error || '保存できませんでした', 'ng'); return; } const g = await api({ kind: 'app_proto', op: 'get', id: it.id }); if (set(g)) { toast('写真を付けました', 'ok'); ptDraw(); } } catch (e) { toast(e.message || '写真を読み込めませんでした', 'ng'); } }; inp.click(); };
   if ($('pt-delr')) twice($('pt-delr'), 'もう一度押すと、この回を削除します', async () => { if (set(await api({ kind: 'app_proto', op: 'del', id: it.id, n: ptN }))) { ptN = Math.min(ptN, PTI.rounds.length); ptDraw(); } });
   if ($('pt-del')) twice($('pt-del'), 'もう一度押すと、試作を削除します', async () => { const r = await api({ kind: 'app_proto', op: 'del', id: it.id }); if (set(r)) { PTI = null; renderProto(); } });
   ptPhoto(box);
+}
+// 12/10 商品にしたあと、次に確かめることを順に出す
+function ptMadeSheet(mk, photo) {
+  if (!mk || !mk.product) return;
+  const done = t => `<span class="pill">済</span> ${t}`, todo = t => `<span class="pill gray">未</span> ${t}`;
+  openSheet(`<h2 style="margin:0 70px 8px 0;font-size:20px">「${esc(mk.product)}」を登録しました</h2><p class="k" style="margin:0 0 10px">引き継いだもの: 配合${mk.pieces ? '・できる数' : ''}${mk.pw ? '・1個の重さ' : ''}${mk.price ? '・売価' : ''}${mk.steps ? '・作り方' : ''}${photo ? '・写真' : ''}</p>
+    <div class="card" style="margin:0 0 8px"><div class="row" style="gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:0"><b>1. 食品表示を確かめる</b><br><span class="k">${mk.pw ? '内容量・' : '内容量(1個の重さが未入力)・'}原材料・アレルゲン</span></span><button class="btn sm" type="button" data-mkgo="label">食品表示へ</button></div></div>
+    <div class="card" style="margin:0 0 8px"><div class="row" style="gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:0"><b>2. 作り方を確かめる</b><br><span class="k">${mk.steps ? done(mk.steps + '手順を引き継ぎました') : todo('手順はまだありません')}</span></span><button class="btn sm ghost" type="button" data-mkgo="howto">作り方へ</button></div></div>
+    <div class="card" style="margin:0"><div class="row" style="gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:0"><b>3. 原価と値札を確かめる</b><br><span class="k">${mk.price ? done('売価') : todo('売価')}・${photo ? done('値札の写真') : todo('値札の写真')}</span></span><button class="btn sm ghost" type="button" data-mkgo="cost">商品の画面へ</button></div></div>`);
+  document.querySelectorAll('[data-mkgo]').forEach(b => b.onclick = () => { closeSheet(); const g = b.dataset.mkgo; if (g === 'howto') { howtoSel = mk.product; show('howto'); } else inspGo({ tab: g, product: mk.product }); window.scrollTo(0, 0); });
 }
 function ptIngRow(g, lock, c) {
   const dis = lock ? ' disabled' : '', x = lock ? '<span></span>' : '<button type="button" class="pt-x" data-k="x" aria-label="この行を外す" title="この行を外す">×</button>';
@@ -3573,7 +3593,7 @@ function devFullState(out) {
 }
 const devDay = t => t ? new Date(t).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : '—';
 function devRows(list) {
-  return list.length ? list.map(d => `<div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap;align-items:center"><span style="flex:1;min-width:0"><b>${esc(d.kind === 'shared' ? '共用端末' : d.who || '—')}</b> <span class="k">${esc(d.dev || '')}${d.place ? '・' + esc(d.place) : ''} · 最終利用日 ${devDay(d.last)}${d.mine ? ' · この端末' : ''}</span></span><button class="btn ghost sm" type="button" data-dvrm="${esc(d.id)}">外す</button></div>`).join('') : '<p class="k" style="margin:0">登録している端末はありません。</p>';
+  return list.length ? list.map(d => `<div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap;align-items:center"><span style="flex:1;min-width:0"><b>${esc(d.kind === 'shared' ? '共用端末' + (d.who && d.who !== '共用端末' ? '「' + d.who + '」' : '') : d.who || '—')}</b> <span class="k">${esc(d.dev || '')}${d.place ? '・' + esc(d.place) : ''} · 最終利用日 ${devDay(d.last)}${d.mine ? ' · この端末' : ''}</span></span><button class="btn ghost sm" type="button" data-dvrm="${esc(d.id)}">外す</button></div>`).join('') : '<p class="k" style="margin:0">登録している端末はありません。</p>';
 }
 function bindDevRows(box, after) {
   if (!box) return;
@@ -3592,13 +3612,18 @@ async function sharedSetBox() {
   const r = await api({ kind: 'app_shared' }).catch(() => null); if (!r || !r.ok) { box.innerHTML = ''; return; }
   const devs = r.devs || (r.dev ? [r.dev] : []), max = r.max || 1, full = devs.length >= max, d8 = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   box.innerHTML = `<p class="k" style="margin:4px 0 8px">厨房などでみんなで使うタブレットを、${max > 1 ? '登録できる端末の台数の範囲で何台でも' : 'お店に1台'}登録できます(共用端末も登録できる端末の1台と数えます)。ログインは不要で、衛生記録と作り方を利用できます。記録するときは、お名前を選び、各自の4桁の暗証番号を入力します。${D.plan && D.plan.plan === 'start' ? 'スタートプランでは、写真はご自身のスマートフォンから撮影してください。お金・原価の画面は表示しません。' : '撮影も利用できます。お金・原価の画面は、権限のある方が本人の暗証番号を入れたときだけ、2分間(最長15分)表示します。'}設定の変更やスタッフの許可は、タブレットの「管理者として開く」から、管理者の暗証番号を入れたときだけ行えます(2分操作がないと共用の画面に戻ります)。</p>
-    ${devs.length ? devs.map((dv, i) => `<div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap"><span><b>${esc(dv.name || 'タブレット')}</b> <span class="k">${d8(dv.at)} 登録</span></span><button class="btn ghost sm" type="button" data-shrv="${esc(dv.id || '')}">登録を外す</button></div>`).join('') : '<p class="k" style="margin:0 0 8px">登録中のタブレットはありません。</p>'}
+    ${devs.length ? devs.map((dv, i) => `<div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap;align-items:center"><span style="flex:1;min-width:0"><b>${esc(dv.label || '名前なし')}</b> <span class="k">${esc(dv.model || 'タブレット')} · ${d8(dv.at)} 登録</span></span><button class="btn ghost sm" type="button" data-shlb="${esc(dv.id || '')}" data-lb="${esc(dv.label || '')}">名前を変える</button><button class="btn ghost sm" type="button" data-shrv="${esc(dv.id || '')}">登録を外す</button></div><div id="shlb-${esc(dv.id || '')}"></div>`).join('') : '<p class="k" style="margin:0 0 8px">登録中のタブレットはありません。</p>'}
     ${r.elev ? `<p class="k" style="margin:0 0 4px">最後にお金の画面を開いた方: ${esc(r.elev.name)}(${d8(r.elev.at)})</p>` : ''}${r.admin ? `<p class="k" style="margin:0 0 8px">最後に管理者として開いた方: ${esc(r.admin.name)}(${d8(r.admin.at)})</p>` : ''}
     <div class="ask" style="margin:0"><button class="btn${devs.length ? ' ghost' : ''}" type="button" id="sh-code">${full ? '別のタブレットに入れ替える' : devs.length ? 'もう1台登録する' : '共用端末を登録する'}</button></div><div id="sh-code-out"></div>`;
   $('sh-code').onclick = async () => {
     const x = await api({ kind: 'app_shared', act: 'code' }); if (!x.ok) { toast(x.error || '発行できませんでした', 'ng'); return; }
     $('sh-code-out').innerHTML = `<div class="card" style="margin-top:10px"><p style="margin:0">タブレットのブラウザで <b>${esc(x.url.replace(/^https?:\/\//, ''))}</b> を開き、次の番号を入力してください(10分間有効)。</p><p style="font-size:34px;letter-spacing:.3em;margin:8px 0;font-weight:700">${esc(x.code)}</p><p class="k" style="margin:0">${full ? `登録すると、${esc((devs.slice().sort((a, b) => a.at - b.at)[0] || {}).name || '前のタブレット')}(いちばん前に登録したもの)はその場で使えなくなります。` : ''}この番号は、ほかの方に伝えないでください。</p></div>`;
   };
+  box.querySelectorAll('[data-shlb]').forEach(b => b.onclick = () => {   // 12/10 置き場所の名前
+    const id = b.dataset.shlb, o = $('shlb-' + id); if (!o) return;
+    o.innerHTML = `<div class="ask" style="margin:0 0 10px"><input id="shlb-in-${esc(id)}" maxlength="20" value="${esc(b.dataset.lb || '')}" placeholder="例: 厨房の奥" style="flex:1;min-width:0"><button class="btn sm" type="button" id="shlb-ok-${esc(id)}">決定</button></div>`;
+    $('shlb-ok-' + id).onclick = async () => { const x = await api({ kind: 'app_shared', act: 'label', id, label: $('shlb-in-' + id).value }); if (!x.ok) { toast(x.error || '変えられませんでした', 'ng'); return; } toast('名前を変えました', 'ok'); sharedSetBox(); devSetBox(); };
+  });
   box.querySelectorAll('[data-shrv]').forEach(b => twice(b, 'もう一度押すと登録を外します', async () => { const x = await api({ kind: 'app_shared', act: 'revoke', id: b.dataset.shrv }); if (x.ok) { toast('共用端末の登録を外しました', 'ok'); sharedSetBox(); } }));
 }
 // ================= 12/8 他のソフトとの連携を面倒にしない =================
@@ -3947,6 +3972,7 @@ function stuckBind() {
 }
 function show(t, quiet, keep) {
   editTimeReset();
+  if (t !== 'howto') howtoFromTr = false;
   if (t === 'label') store.set('labelSeen', 1);
   if (!D) return;
   if (mLocked && MONEY_TABS.includes(t) && t !== 'cost') { mlockAsk(t); return; }
@@ -4490,42 +4516,118 @@ function openPrint(html, opt) {
   $('inv-print').onclick = () => window.print(); $('inv-close').onclick = () => { v.hidden = true; };
 }
 // ---------- 卸 ----------
+// ---------- 卸(12/10 作り直し: 品目を選ぶ・前回の写し・直す消す・卸先ごとの締め日と支払期限・税率ごとの請求書・納品書) ----------
+let wsRows = null, wsEdit = null;
+const wsCust = to => { const c = ((D.wsx || {}).cust) || {}, k = Object.keys(c).find(n => n.replace(/\s/g, '') === String(to).replace(/\s/g, '')); return k ? c[k] : {}; };
+const wsPrice = (to, item) => (((D.wsx || {}).prices) || []).find(x => x.to.replace(/\s/g, '') === String(to).replace(/\s/g, '') && x.item.replace(/\s/g, '') === String(item).replace(/\s/g, ''));
+function wsLastOf(to) {   // その卸先へのいちばん新しい納品日の品目と数
+  const all = Object.values(D.ws || {}).flatMap(m => (m[to] || { lines: [] }).lines); if (!all.length) return [];
+  const last = all.map(l => l.day).sort().pop(), agg = {};
+  all.filter(l => l.day === last).forEach(l => { agg[l.item] = (agg[l.item] || 0) + l.qty; });
+  return Object.entries(agg).map(([item, qty]) => ({ item, qty }));
+}
+function wsItemsOf(to) {   // 候補: その卸先の卸値がある品目 → 納品したことがある品目 → 商品
+  const a = (((D.wsx || {}).prices) || []).filter(x => !to || x.to === to).map(x => x.item);
+  const b = Object.values(D.ws || {}).flatMap(m => Object.entries(m).filter(([t]) => !to || t === to).flatMap(([, o]) => o.lines.map(l => l.item)));
+  const c = (D.products || []).filter(p => p.kind !== 'part').map(p => p.name);
+  return [...new Set([...a, ...b, ...c])];
+}
+function wsPeriod(mo, to) {
+  const [y, m] = mo.split('-').map(Number), cl = Number(wsCust(to).close) || 0, f = d => `${d.getMonth() + 1}月${d.getDate()}日`;
+  return cl ? `${f(new Date(y, m - 2, cl + 1))}〜${f(new Date(y, m - 1, cl))}` : `${m}月1日〜${m}月${new Date(y, m, 0).getDate()}日`;
+}
+function wsDue(mo, to) {
+  const c = wsCust(to), [y, m] = mo.split('-').map(Number), pm = c.payM != null && c.payM !== '' ? Number(c.payM) : 1, pd = Number(c.payD) || 0;
+  const d = pd ? new Date(y, m - 1 + pm, pd) : new Date(y, m + pm, 0); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
+const wsRuleTxt = to => { const c = wsCust(to), pm = c.payM != null && c.payM !== '' ? Number(c.payM) : 1; return `${Number(c.close) ? c.close + '日締め' : '月末締め'}・${['当月', '翌月', '翌々月', '3か月後'][pm] || '翌月'}${Number(c.payD) ? c.payD + '日' : '末日'}払い`; };
 function renderWs() {
-  const ws = D.ws || {}, ms = Object.keys(ws).sort().reverse(), chips = $('ws-chips');
-  const tos = [...new Set(ms.flatMap(m => Object.keys(ws[m])))];
-  $('ws-add').innerHTML = `<p style="margin:0 0 8px"><b>納品を記録</b></p><div class="fld"><span class="k">卸先</span><input id="ws-to" list="ws-tos" placeholder="卸先"><datalist id="ws-tos">${tos.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-    <span class="k">商品と数</span><input id="ws-items" placeholder="商品と数"></div><div class="ask"><button class="btn" type="button" id="ws-go">記録する</button><span class="k">AIに入力しても記録できます</span></div>`;
-  $('ws-go').onclick = () => { const to = $('ws-to').value.trim(), it = $('ws-items').value.trim(); if (!to || !it) { chat('卸先・商品・数量を入力してください'); return; } setValueX({ field: 'deliv', value: to + ' ' + it }); };
-  if (!ms.length) { chips.innerHTML = ''; $('ws-list').innerHTML = emptyBox('ws', '納品の記録がありません', '上の欄に卸先・商品・数量を入力すると、ここに月ごとに表示されます。'); return; }
+  const ws = D.ws || {}, ms = Object.keys(ws).sort().reverse(), chips = $('ws-chips'), money = !!(D.me || {}).money;
+  const tos = [...new Set([...ms.flatMap(m => Object.keys(ws[m])), ...Object.keys(((D.wsx || {}).cust) || {})])];
+  const to0 = ($('ws-to') && $('ws-to').value.trim()) || '', day0 = ($('ws-day') && $('ws-day').value) || new Date().toLocaleDateString('sv-SE');
+  if (!wsRows) wsRows = [{ item: '', qty: '' }];
+  const its = wsItemsOf(to0);
+  $('ws-add').innerHTML = `<p style="margin:0 0 8px"><b>納品を記録</b></p>
+    <div class="fld"><span class="k">卸先</span><input id="ws-to" list="ws-tos" placeholder="卸先" value="${esc(to0)}"><datalist id="ws-tos">${tos.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+    <span class="k">納品日</span><input id="ws-day" type="date" value="${esc(day0)}"></div>
+    <div class="ask" style="margin:8px 0"><button class="btn ghost sm" type="button" id="ws-last"${to0 && wsLastOf(to0).length ? '' : ' disabled'}>前回と同じ品目を出す</button><span class="k">${to0 && wsLastOf(to0).length ? '前回の数も入ります。数だけ直してください' : '卸先を選ぶと、前回の納品を写せます'}</span></div>
+    <datalist id="ws-its">${its.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+    <div id="ws-rows">${wsRows.map((r, i) => { const pr = to0 && r.item ? wsPrice(to0, r.item) : null; return `<div class="ask ws-row" style="margin:0 0 6px;flex-wrap:nowrap"><input data-wi="${i}" list="ws-its" placeholder="品目" value="${esc(r.item)}" style="flex:1;min-width:0"><input data-wq="${i}" inputmode="numeric" placeholder="数" value="${esc(String(r.qty || ''))}" style="width:72px"><span class="k" style="min-width:64px">${pr && pr.price != null ? '@' + yen(pr.price) : ''}</span><button class="btn ghost sm" type="button" data-wx="${i}" aria-label="この行を外す">×</button></div>`; }).join('')}</div>
+    <div class="ask" style="margin:4px 0 0"><button class="btn ghost sm" type="button" id="ws-addrow">品目を足す</button><button class="btn" type="button" id="ws-go">記録する</button></div>`;
+  const keep = () => { wsRows = [...document.querySelectorAll('#ws-rows .ws-row')].map(x => ({ item: x.querySelector('[data-wi]').value.trim(), qty: x.querySelector('[data-wq]').value.trim() })); };
+  $('ws-to').onchange = () => { keep(); renderWs(); };
+  document.querySelectorAll('#ws-rows [data-wi]').forEach(x => x.onchange = () => { keep(); renderWs(); });
+  document.querySelectorAll('#ws-rows [data-wx]').forEach(b => b.onclick = () => { keep(); wsRows.splice(+b.dataset.wx, 1); if (!wsRows.length) wsRows = [{ item: '', qty: '' }]; renderWs(); });
+  $('ws-addrow').onclick = () => { keep(); wsRows.push({ item: '', qty: '' }); renderWs(); };
+  $('ws-last').onclick = () => { wsRows = wsLastOf($('ws-to').value.trim()).map(x => ({ item: x.item, qty: x.qty })); renderWs(); };
+  $('ws-go').onclick = async () => {
+    keep(); const to = $('ws-to').value.trim(), lines = wsRows.filter(r => r.item && +r.qty > 0).map(r => ({ item: r.item, qty: +r.qty }));
+    if (!to) { toast('卸先を入力してください', 'ng'); return; } if (!lines.length) { toast('品目と数を入力してください', 'ng'); return; }
+    const r = await api({ kind: 'app_set', field: 'delivl', value: { to, day: $('ws-day').value, lines } }); if (!r.ok) { toast(r.error || '記録できませんでした', 'ng'); return; }
+    D = r.data; wsRows = null; renderAll(); if (r.msg) chat(r.msg); else toast('納品を記録しました', 'ok');
+  };
+  if (!ms.length) { chips.innerHTML = ''; $('ws-list').innerHTML = emptyBox('ws', '納品の記録がありません', '上の欄で卸先・品目・数を入力すると、ここに請求する月ごとに表示されます。'); return; }
   const sel = chips.dataset.m && ms.includes(chips.dataset.m) ? chips.dataset.m : ms[0];
   chips.innerHTML = ms.map(m => `<button class="chip" type="button" data-m="${m}" aria-pressed="${m === sel}">${m.replace('-', '年')}月</button>`).join('');
   chips.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { chips.dataset.m = b.dataset.m; renderWs(); });
   const by = ws[sel], wsTot = Object.values(by).reduce((a, x) => a + x.total, 0);
   const prevK = ms[ms.indexOf(sel) + 1], prevTot = prevK ? Object.values(ws[prevK]).reduce((a, x) => a + x.total, 0) : null;
-  $('ws-list').innerHTML = `<div class="card">${tiles([{ t: `${+sel.slice(5)}月の卸(税抜)`, v: yen(wsTot), c: 'ws', k: prevTot != null ? `前月 ${yen(prevTot)}(${wsTot >= prevTot ? '+' : ''}${Math.round((wsTot - prevTot) / Math.max(1, prevTot) * 100)}%)` : '' }, { t: '卸先', v: Object.keys(by).length + '<small style="font-size:14px;font-weight:500"> 件</small>', c: 'ws' }])}
-    ${Object.keys(by).length > 1 ? `<p class="ct" style="margin-top:12px">卸先ごと</p>${barsH(Object.keys(by).map(to => ({ l: to, v: by[to].total })).sort((a, b) => b.v - a.v), 'var(--c-ws)')}` : ''}</div>` + Object.keys(by).map((to, i) => { const o = by[to], miss = [...new Set(o.lines.filter(l => l.unit == null).map(l => l.item))];
-    return `<div class="card"><div class="row"><b>${esc(to)} ${callBtn(to)}</b><span class="big" style="font-size:20px">${yen(o.total)}</span></div><p class="k" style="margin:4px 0 8px">税抜 · ${o.lines.length}回の納品</p>
-    ${miss.length ? `<div class="ask" style="margin-top:0">${miss.map((it, j) => `<span class="k">${esc(it)}の卸値</span><input id="wp-${i}-${j}" inputmode="numeric" placeholder="円" style="width:80px"><button class="btn ghost" type="button" data-wp="${i}-${j}" data-to="${esc(to)}" data-it="${esc(it)}">決定</button>`).join('')}</div>` : ''}
-    <div class="ask"><button class="btn ghost" type="button" data-inv="${esc(to)}">請求書の表示・印刷</button></div></div>`; }).join('');
-  $('ws-list').querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { const v = +$('wp-' + b.dataset.wp).value; if (!(v > 0)) return; setValueX({ field: 'wsprice', to: b.dataset.to, product: b.dataset.it, value: v }); });
-  $('ws-list').querySelectorAll('[data-inv]').forEach(b => b.onclick = () => openInvoice(sel, b.dataset.inv));
+  $('ws-list').innerHTML = `<div class="card">${tiles([{ t: `${+sel.slice(5)}月請求分の卸(税抜)`, v: yen(wsTot), c: 'ws', k: prevTot != null ? `前月 ${yen(prevTot)}(${wsTot >= prevTot ? '+' : ''}${Math.round((wsTot - prevTot) / Math.max(1, prevTot) * 100)}%)` : '' }, { t: '卸先', v: Object.keys(by).length + '<small style="font-size:14px;font-weight:600">件</small>', c: 'ws', k: '' }])}
+    ${Object.keys(by).length > 1 ? `<p class="ct" style="margin-top:12px">卸先ごと</p>${barsH(Object.keys(by).map(to => ({ l: to, v: by[to].total })).sort((a, b) => b.v - a.v), 'var(--c-ws)')}` : ''}</div>` + Object.keys(by).map((to, i) => {
+    const o = by[to], miss = [...new Set(o.lines.filter(l => l.unit == null).map(l => l.item))], days = [...new Set(o.lines.map(l => l.day))].sort();
+    return `<div class="card"><div class="row"><b>${esc(to)} ${callBtn(to)}</b><span class="big" style="font-size:20px">${yen(o.total)}</span></div>
+    <p class="k" style="margin:4px 0 8px">税抜 · ${days.length}回の納品 · ${esc(wsPeriod(sel, to))} · ${esc(wsRuleTxt(to))} <button class="btn ghost sm" type="button" data-wcu="${esc(to)}">締め日・支払期限</button></p><div id="wcu-${i}"></div>
+    ${miss.length ? `<div class="ask" style="margin-top:0;flex-wrap:wrap">${miss.map((it, j) => `<span class="k">${esc(it)}の卸値</span><input id="wp-${i}-${j}" inputmode="numeric" placeholder="円" style="width:80px"><select id="wr-${i}-${j}" aria-label="税率"><option value="8">8%</option><option value="10">10%</option></select><button class="btn ghost sm" type="button" data-wp="${i}-${j}" data-to="${esc(to)}" data-it="${esc(it)}">決定</button>`).join('')}</div>` : ''}
+    <div class="scroll"><table class="ws-tbl"><thead><tr><th>納品日</th><th>品目</th><th class="n">数</th><th class="n">金額</th><th></th></tr></thead><tbody>
+    ${o.lines.slice().sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.row - b.row).map(l => wsEdit === l.row ? `<tr><td>${+l.day.slice(5, 7)}/${+l.day.slice(8)}</td><td>${esc(l.item)}</td><td colspan="2"><input id="wle-q" inputmode="numeric" value="${l.qty}" style="width:70px"></td><td style="white-space:nowrap"><button class="btn sm" type="button" data-wls="${l.row}" data-it="${esc(l.item)}">保存</button><button class="btn ghost sm" type="button" data-wld="${l.row}" data-it="${esc(l.item)}">消す</button></td></tr>`
+      : `<tr><td>${+l.day.slice(5, 7)}/${+l.day.slice(8)}</td><td>${esc(l.item)}${l.rate === 10 ? ' <span class="k">10%</span>' : ''}</td><td class="n">${l.qty}</td><td class="n">${l.amt != null ? yen(l.amt) : '<span class="k">卸値なし</span>'}</td><td><button class="btn ghost sm" type="button" data-wle="${l.row}">直す</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="ask" style="flex-wrap:wrap"><button class="btn ghost" type="button" data-inv="${esc(to)}">請求書の表示・印刷</button>${days.length ? `<select id="wnd-${i}" aria-label="納品日">${days.map(d => `<option value="${d}">${+d.slice(5, 7)}/${+d.slice(8)}</option>`).join('')}</select><button class="btn ghost" type="button" data-dn="${i}" data-to="${esc(to)}">納品書の表示・印刷</button>` : ''}</div></div>`; }).join('');
+  const L = $('ws-list');
+  L.querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { const v = +$('wp-' + b.dataset.wp).value; if (!(v > 0)) return; setValueX({ field: 'wsprice', to: b.dataset.to, product: b.dataset.it, value: v, rate: +$('wr-' + b.dataset.wp).value }); });
+  L.querySelectorAll('[data-inv]').forEach(b => b.onclick = () => openInvoice(sel, b.dataset.inv));
+  L.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => openDelivNote(sel, b.dataset.to, $('wnd-' + b.dataset.dn).value));
+  L.querySelectorAll('[data-wle]').forEach(b => b.onclick = () => { wsEdit = +b.dataset.wle; renderWs(); const q = $('wle-q'); if (q) q.focus(); });
+  L.querySelectorAll('[data-wls]').forEach(b => b.onclick = async () => { const r = await api({ kind: 'app_set', field: 'wsline', value: { row: +b.dataset.wls, item: b.dataset.it, qty: +$('wle-q').value } }); if (!r.ok) { toast(r.error || '直せませんでした', 'ng'); return; } D = r.data; wsEdit = null; renderAll(); toast('直しました', 'ok'); });
+  L.querySelectorAll('[data-wld]').forEach(b => twice(b, 'もう一度押すと消します', async () => { const r = await api({ kind: 'app_set', field: 'wsline', value: { row: +b.dataset.wld, item: b.dataset.it, del: true } }); if (!r.ok) { toast(r.error || '消せませんでした', 'ng'); return; } D = r.data; wsEdit = null; renderAll(); toast('消しました', 'ok'); }));
+  L.querySelectorAll('[data-wcu]').forEach((b, i) => b.onclick = () => {
+    const to = b.dataset.wcu, c = wsCust(to), o = $('wcu-' + Object.keys(by).indexOf(to)), pm = c.payM != null && c.payM !== '' ? Number(c.payM) : 1, dayOpts = (v, zero) => `<option value="0"${!Number(v) ? ' selected' : ''}>${zero}</option>` + Array.from({ length: 28 }, (_, k) => `<option value="${k + 1}"${Number(v) === k + 1 ? ' selected' : ''}>${k + 1}日</option>`).join('');
+    o.innerHTML = `<div class="ask" style="flex-wrap:wrap;margin:0 0 10px"><span class="k">締め日</span><select id="wcu-cl">${dayOpts(c.close, '月末')}</select><span class="k">支払期限</span><select id="wcu-pm">${['当月', '翌月', '翌々月'].map((t, k) => `<option value="${k}"${pm === k ? ' selected' : ''}>${t}</option>`).join('')}</select><select id="wcu-pd">${dayOpts(c.payD, '末日')}</select><span class="k">宛名</span><select id="wcu-hon"><option${c.hon !== '様' ? ' selected' : ''}>御中</option><option${c.hon === '様' ? ' selected' : ''}>様</option></select><button class="btn sm" type="button" id="wcu-ok">保存</button></div>`;
+    $('wcu-ok').onclick = () => setValueX({ field: 'wscust', to, value: { close: +$('wcu-cl').value, payM: +$('wcu-pm').value, payD: +$('wcu-pd').value, hon: $('wcu-hon').value } });
+  });
+}
+// 税率ごとに合計して消費税を出す(適格請求書の書き方: 税率ごとに区分した合計と消費税額)
+function wsTaxBlock(rows) {
+  const by = {}; rows.forEach(r => { const k = r.rate === 10 ? 10 : 8; by[k] = (by[k] || 0) + (r.unit || 0) * r.qty; });
+  const ks = Object.keys(by).map(Number).sort((a, b) => a - b), tax = k => Math.floor(by[k] * k / 100), sub = ks.reduce((a, k) => a + by[k], 0), tt = ks.reduce((a, k) => a + tax(k), 0);
+  return { sub, tt, html: ks.map(k => `<tr><td colspan="3" style="text-align:right">${k}%対象(税抜)</td><td style="text-align:right">${by[k].toLocaleString('ja-JP')}</td></tr><tr><td colspan="3" style="text-align:right">消費税(${k}%)</td><td style="text-align:right">${tax(k).toLocaleString('ja-JP')}</td></tr>`).join(''), mixed: ks.length > 1 || ks[0] === 8 };
+}
+function wsHead(title, to, right) {
+  const si = D.shopInfo || {}, c = wsCust(to);
+  return `<h2>${title}</h2><div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap"><div><p style="font-size:18px;border-bottom:1px solid #333;padding-bottom:4px;margin:0 0 8px">${esc(to)} ${c.hon === '様' ? '様' : '御中'}</p>${right}</div>
+    <div style="font-size:13px;text-align:right"><img src="logo_mark.webp?v=1" alt="" onerror="this.remove()" style="height:56px;display:block;margin:0 0 8px auto">${esc(si.name || D.shop)}<br>${esc(si.addr || '')}<br>${si.tel ? 'TEL ' + esc(si.tel) : ''}<br>${si.reg ? '登録番号 ' + esc(si.reg) : ''}</div></div>`;
 }
 function openInvoice(mo, to) {
-  const o = D.ws[mo][to], si = D.shopInfo || {}, sum = {};
-  o.lines.forEach(l => { const k = l.item + '|' + (l.unit ?? ''); sum[k] = sum[k] || { item: l.item, unit: l.unit, qty: 0 }; sum[k].qty += l.qty; });
-  const rows = Object.values(sum), sub = rows.reduce((a, r) => a + (r.unit || 0) * r.qty, 0), tax = Math.floor(sub * 0.08), [y, m] = mo.split('-').map(Number), last = new Date(y, m, 0);
-  openPrint(`<h2>請 求 書</h2>
-    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap"><div><p style="font-size:18px;border-bottom:1px solid #333;padding-bottom:4px;margin:0 0 8px">${esc(to)} 御中</p><p style="margin:0">${y}年${m}月分(${m}月1日〜${m}月${last.getDate()}日)</p>
-      <p style="font-size:20px;margin:12px 0">ご請求額 <b>${(sub + tax).toLocaleString('ja-JP')}円</b>(税込)</p></div>
-      <div style="font-size:13px;text-align:right"><img src="logo_mark.webp?v=1" alt="" onerror="this.remove()" style="height:56px;display:block;margin:0 0 8px auto">${esc(si.name || D.shop)}<br>${esc(si.addr || '')}<br>${si.tel ? 'TEL ' + esc(si.tel) : ''}<br>${si.reg ? '登録番号 ' + esc(si.reg) : ''}<br>発行日 ${new Date().toLocaleDateString('ja-JP')}</div></div>
-    <table style="margin-top:12px"><tr><th>品名</th><th>数量</th><th>単価(税抜)</th><th>金額(税抜)</th></tr>
-      ${rows.map(r => `<tr><td>${esc(r.item)} ※</td><td style="text-align:right">${r.qty}</td><td style="text-align:right">${r.unit != null ? r.unit.toLocaleString('ja-JP') : '未定'}</td><td style="text-align:right">${r.unit != null ? (r.unit * r.qty).toLocaleString('ja-JP') : ''}</td></tr>`).join('')}
-      <tr><td colspan="3" style="text-align:right">小計(8%対象)</td><td style="text-align:right">${sub.toLocaleString('ja-JP')}</td></tr>
-      <tr><td colspan="3" style="text-align:right">消費税(8%)</td><td style="text-align:right">${tax.toLocaleString('ja-JP')}</td></tr>
-      <tr><td colspan="3" style="text-align:right"><b>合計</b></td><td style="text-align:right"><b>${(sub + tax).toLocaleString('ja-JP')}</b></td></tr></table>
-    <p style="font-size:12px">※は軽減税率(8%)対象です。</p>
+  const o = D.ws[mo][to], si = D.shopInfo || {}, sum = {}, c = wsCust(to);
+  o.lines.forEach(l => { const k = l.item + '|' + (l.unit ?? '') + '|' + l.rate; sum[k] = sum[k] || { item: l.item, unit: l.unit, qty: 0, rate: l.rate }; sum[k].qty += l.qty; });
+  const rows = Object.values(sum), t = wsTaxBlock(rows), [y, m] = mo.split('-').map(Number), no = `${y}${String(m).padStart(2, '0')}-${String(c.no || 1).padStart(2, '0')}`;
+  openPrint(wsHead('請 求 書', to, `<p style="margin:0">${y}年${m}月分(${esc(wsPeriod(mo, to))})</p><p style="font-size:20px;margin:12px 0 4px">ご請求額 <b>${(t.sub + t.tt).toLocaleString('ja-JP')}円</b>(税込)</p><p style="margin:0">お支払期限 ${esc(wsDue(mo, to))}</p><p style="margin:4px 0 0;font-size:13px">請求書番号 ${no}　発行日 ${new Date().toLocaleDateString('ja-JP')}</p>`)
+    + `<table style="margin-top:12px"><tr><th>品名</th><th>数量</th><th>単価(税抜)</th><th>金額(税抜)</th></tr>
+      ${rows.map(r => `<tr><td>${esc(r.item)}${r.rate === 8 ? ' ※' : ''}</td><td style="text-align:right">${r.qty}</td><td style="text-align:right">${r.unit != null ? r.unit.toLocaleString('ja-JP') : '未定'}</td><td style="text-align:right">${r.unit != null ? (r.unit * r.qty).toLocaleString('ja-JP') : ''}</td></tr>`).join('')}
+      ${t.html}<tr><td colspan="3" style="text-align:right"><b>合計(税込)</b></td><td style="text-align:right"><b>${(t.sub + t.tt).toLocaleString('ja-JP')}</b></td></tr></table>
+    ${rows.some(r => r.rate === 8) ? '<p style="font-size:12px">※は軽減税率(8%)対象です。</p>' : ''}
     <p style="font-size:12px">納品日: ${[...new Set(o.lines.map(l => l.day))].sort().map(d => +d.slice(5, 7) + '/' + +d.slice(8)).join('、')}</p>
     ${si.bank ? `<p>お振込先: ${esc(si.bank)}</p>` : ''}${rows.some(r => r.unit == null) ? '<p style="color:#a4512a">単価が未設定の品目があります。「卸」の画面で卸値を入力してください。</p>' : ''}`);
+}
+function openDelivNote(mo, to, day) {
+  const o = D.ws[mo][to], sum = {};
+  o.lines.filter(l => l.day === day).forEach(l => { const k = l.item + '|' + (l.unit ?? '') + '|' + l.rate; sum[k] = sum[k] || { item: l.item, unit: l.unit, qty: 0, rate: l.rate }; sum[k].qty += l.qty; });
+  const rows = Object.values(sum), t = wsTaxBlock(rows);
+  openPrint(wsHead('納 品 書', to, `<p style="margin:0">納品日 ${+day.slice(0, 4)}年${+day.slice(5, 7)}月${+day.slice(8)}日</p><p style="margin:8px 0 0">下記のとおり納品いたしました。</p>`)
+    + `<table style="margin-top:12px"><tr><th>品名</th><th>数量</th><th>単価(税抜)</th><th>金額(税抜)</th></tr>
+      ${rows.map(r => `<tr><td>${esc(r.item)}${r.rate === 8 ? ' ※' : ''}</td><td style="text-align:right">${r.qty}</td><td style="text-align:right">${r.unit != null ? r.unit.toLocaleString('ja-JP') : '未定'}</td><td style="text-align:right">${r.unit != null ? (r.unit * r.qty).toLocaleString('ja-JP') : ''}</td></tr>`).join('')}
+      ${t.html}<tr><td colspan="3" style="text-align:right"><b>合計(税込)</b></td><td style="text-align:right"><b>${(t.sub + t.tt).toLocaleString('ja-JP')}</b></td></tr></table>
+    ${rows.some(r => r.rate === 8) ? '<p style="font-size:12px">※は軽減税率(8%)対象です。</p>' : ''}<p style="font-size:12px">受領印</p><div style="width:90px;height:90px;border:1px solid #999"></div>`);
 }
 // ---------- 売上と粗利 ----------
 // 売上のお知らせメールをまとめて取り込む(読み取る → 中身を見せる → 取り込む)
